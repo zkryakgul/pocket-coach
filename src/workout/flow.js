@@ -10,6 +10,16 @@ export function findResumePoint(exercises, setsMap) {
   return null;
 }
 
+/** Rest only makes sense when another set is still to come; the last set of the session ends it. */
+export function restAfterSet(exercises, setsMap) {
+  return findResumePoint(exercises, setsMap) !== null;
+}
+
+/** Whole seconds since the session started; frozen at endMs once the workout is finished. */
+export function sessionElapsedSec(startMs, endMs, nowMs) {
+  return Math.max(0, Math.floor(((endMs ?? nowMs) - startMs) / 1000));
+}
+
 /** First open set inside one exercise (or the last set when all are done). */
 export function openSetIndex(rows) {
   const i = rows.findIndex((r) => !r.completed);

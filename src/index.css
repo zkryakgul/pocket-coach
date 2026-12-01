@@ -256,6 +256,26 @@ body {
     animation: card-soft-in 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 
+  /* Guided workout: the next exercise slides in, rest and summary rise in. */
+  @keyframes step-slide-in {
+    from {
+      opacity: 0;
+      transform: translate3d(24px, 0, 0);
+    }
+    to {
+      opacity: 1;
+      transform: translate3d(0, 0, 0);
+    }
+  }
+
+  .animate-step-slide {
+    animation: step-slide-in 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .animate-step-rise {
+    animation: card-soft-in 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
   @keyframes timer-pop-up {
     from {
       opacity: 0;

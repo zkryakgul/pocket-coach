@@ -11,6 +11,8 @@ import {
   formatKg,
   formatClock,
   openSetIndex,
+  restAfterSet,
+  sessionElapsedSec,
 } from '../src/workout/flow.js';
 
 const ex = (name, mode = 'weight_reps', extra = {}) => ({ name, mode, sets: 3, ...extra });
@@ -78,4 +80,18 @@ test('warmupPlan reads English prescriptions the same as Turkish ones', () => {
   const w = { executionType: 'unilateral' };
   assert.deepEqual(warmupPlan({ ...w, prescription: '2 sets × 30 sec (each leg)' }), warmupPlan({ ...w, prescription: '2 set × 30 sn (her bacak)' }));
   assert.deepEqual(warmupPlan({ prescription: '2 sets × 10 reps' }), warmupPlan({ prescription: '2 set × 10 tekrar' }));
+});
+
+test('no rest after the last open set of the session', () => {
+  const exercises = [ex('A'), ex('B')];
+  assert.equal(restAfterSet(exercises, { A: rows(true, true), B: rows(true, false) }), true);
+  assert.equal(restAfterSet(exercises, { A: rows(true, true), B: rows(true, true) }), false);
+  assert.equal(restAfterSet([], {}), false);
+});
+
+test('session clock stops at the finish time', () => {
+  assert.equal(sessionElapsedSec(1_000, null, 61_000), 60);
+  // finished at 31s: later ticks do not move it
+  assert.equal(sessionElapsedSec(1_000, 31_000, 500_000), 30);
+  assert.equal(sessionElapsedSec(10_000, null, 5_000), 0);
 });

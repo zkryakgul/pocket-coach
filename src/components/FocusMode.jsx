@@ -33,6 +33,7 @@ import {
   sessionSummary,
   warmupPlan,
   weightStep,
+  sessionElapsedSec,
 } from '../workout/flow.js';
 
 // Lead-in between chained warm-up stretches: time to switch sides / get back in position
@@ -42,6 +43,16 @@ const WARMUP_SWITCH_SEC = 10;
 const cueLabel = (mode) => t(`cueShort.${mode}`);
 
 const startKey = (date) => `zek-focus-start-${date}`;
+const endKey = (date) => `zek-focus-end-${date}`;
+
+function readStoredMs(key) {
+  try {
+    const v = Number(localStorage.getItem(key));
+    return Number.isFinite(v) && v > 0 ? v : null;
+  } catch {
+    return null;
+  }
+}
 
 function readStart(date) {
   try {
@@ -215,6 +226,31 @@ function FocusModeInner({
     return now;
   });
 
+  // The session clock stops when the summary shows up and stays stopped across reopenings.
+  const [endedAt, setEndedAt] = useState(() => (finished ? readStoredMs(endKey(date)) ?? Date.now() : null));
+  useEffect(() => {
+    if (finished) {
+      setEndedAt((cur) => {
+        const end = cur ?? Date.now();
+        try {
+          localStorage.setItem(endKey(date), String(end));
+        } catch {
+          // not remembered across reloads
+        }
+        return end;
+      });
+      // A finished workout has nothing to rest for.
+      if (restTimer) onSkipRest();
+    } else {
+      setEndedAt(null);
+      try {
+        localStorage.removeItem(endKey(date));
+      } catch {
+        // ignore
+      }
+    }
+  }, [finished]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const ex = exercises[cursor.exIndex];
   const rows = (ex && setsByExercise[ex.name]) || [];
   const row = rows[cursor.setIndex];
@@ -356,7 +392,7 @@ function FocusModeInner({
     else if (next === 'music') say(phrase('musicMode')); // plays the chime: music keeps going
   };
 
-  const elapsed = Math.floor((now - startedAt) / 1000);
+  const elapsed = sessionElapsedSec(startedAt, endedAt, now);
   const media = getMediaUrl(ex.slug, ex.defaultGif);
   const nextPoint = resting ? { exIndex: cursor.exIndex, setIndex: cursor.setIndex } : null;
   const nextEx = nextPoint ? exercises[nextPoint.exIndex] : null;
@@ -442,6 +478,7 @@ function FocusModeInner({
         <div className="w-full max-w-xl mx-auto px-4 pb-4">
           {showWarmup ? (
             <WarmupStep
+              key="warmup"
               getMediaUrl={getMediaUrl}
               startHold={startHold}
               holdTimer={holdTimer}
@@ -455,6 +492,7 @@ function FocusModeInner({
             />
           ) : finished ? (
             <FinishStep
+              key="finish"
               summary={summary}
               elapsed={elapsed}
               notes={notes}
@@ -463,7 +501,7 @@ function FocusModeInner({
               onClose={onClose}
             />
           ) : resting ? (
-            <div className="pt-6 text-center">
+            <div key="rest" className="pt-6 text-center animate-step-rise">
               <RestRing remaining={restRemaining} total={restTimer.totalSec} />
               <div className="mt-6 rounded-2xl bg-surface border border-line p-4 text-left flex items-center gap-3">
                 <img
@@ -482,7 +520,7 @@ function FocusModeInner({
               <p className="mt-3 text-xs text-faint">{t('focus.restHint')}</p>
             </div>
           ) : (
-            <div className="pt-4">
+            <div key={`ex-${cursor.exIndex}`} className="pt-4 animate-step-slide">
               <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">
                 <span>
                   {t('focus.exerciseN', { n: cursor.exIndex + 1, total: exercises.length })}
@@ -603,7 +641,7 @@ function FocusModeInner({
               </button>
             </div>
           ) : row?.completed ? (
-            <div className="space-y-2">
+            <div key={`done-${cursor.exIndex}-${cursor.setIndex}`} className="space-y-2 animate-panel-enter">
               <div className="flex gap-3">
                 {ex.mode === 'weight_reps' && (
                   <Stepper label={t('focus.weight')} unit="kg" decimal value={row.weight_kg} step={step} onChange={(v) => updateSetField(ex.name, cursor.setIndex, 'weight_kg', v)} />
@@ -633,7 +671,7 @@ function FocusModeInner({
               </div>
             </div>
           ) : (
-            <div className="space-y-3">
+            <div key={`set-${cursor.exIndex}-${cursor.setIndex}`} className="space-y-3 animate-panel-enter">
               {ex.mode !== 'duration_sec' ? (
                 <div className="flex gap-3">
                   {ex.mode === 'weight_reps' && (
@@ -890,7 +928,7 @@ function WarmupStep({ getMediaUrl, startHold, holdTimer, holdDisplay, onDone, on
   const stepLabel = (st) => (st.side ? `${st.set}·${sideWord(st.side)}` : `Set ${st.set}`);
 
   return (
-    <div className="pt-4">
+    <div key={`wu-${moveIdx}`} className="pt-4 animate-step-slide">
       <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">
         <Flame className="w-3.5 h-3.5 text-warn-ink" />
         <span>
@@ -1017,7 +1055,7 @@ function FinishStep({ summary, elapsed, notes, onNotesChange, onSaveNotes, onClo
   const [saved, setSaved] = useState(false);
   const allDone = summary.setsDone === summary.setsTotal;
   return (
-    <div className="pt-8">
+    <div className="pt-8 animate-step-rise">
       <div className="w-16 h-16 rounded-full bg-accent text-on-accent flex items-center justify-center">
         <Check className="w-8 h-8" strokeWidth={3} />
       </div>

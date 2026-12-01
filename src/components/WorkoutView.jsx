@@ -26,7 +26,7 @@ import { YOUTUBE_TUTORIALS } from '../../shared/programData.js';
 import { ContextChip, DayPlanPicker, DayStrip, PlanChangeBanner, dayLabel } from './PlanControls.jsx';
 import { useWakeLock } from '../hooks/useWakeLock.js';
 import { createCueTracker, unlockAudio } from '../audio/voiceCues.js';
-import { estimateMinutes } from '../workout/flow.js';
+import { estimateMinutes, restAfterSet } from '../workout/flow.js';
 import FocusMode from './FocusMode.jsx';
 
 const HOLD_PREP_SEC = 5; // time to put the phone down and get into position
@@ -360,7 +360,7 @@ export default function WorkoutView({
       const next = { ...prev, [ex.name]: rows };
       touchExercise(ex.name);
       persistSnapshot(next, warmupCompleted, notes);
-      if (nextCompleted) {
+      if (nextCompleted && restAfterSet(programDef.exercises || [], next)) {
         onStartRestTimer(
           ex.restSec || programDef.restSecondsDefault || 75,
           t('workout.restLabel', { name: ex.label || ex.name, n: idx + 1 })
@@ -393,7 +393,7 @@ export default function WorkoutView({
       if (wasCompleted !== nowCompleted) {
         persistSnapshot(next, warmupCompleted, notes);
       }
-      if (!wasCompleted && nowCompleted) {
+      if (!wasCompleted && nowCompleted && restAfterSet(programDef.exercises || [], next)) {
         onStartRestTimer(
           ex.restSec || programDef.restSecondsDefault || 75,
           t('workout.restLabelBoth', { name: ex.label || ex.name, n: idx + 1 })
