@@ -1,0 +1,314 @@
+@import "tailwindcss";
+
+/* Theme: "iron & chalk". Light is the paper notebook, dark is the gym at 6am.
+   Components use semantic names only; the palette lives here. */
+
+@theme inline {
+  --font-sans: "Barlow", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Barlow Condensed", "Barlow", ui-sans-serif, sans-serif;
+
+  --color-bg: var(--c-bg);
+  --color-surface: var(--c-surface);
+  --color-surface-2: var(--c-surface-2);
+  --color-surface-3: var(--c-surface-3);
+  --color-line: var(--c-line);
+  --color-line-strong: var(--c-line-strong);
+  --color-ink: var(--c-ink);
+  --color-ink-2: var(--c-ink-2);
+  --color-muted: var(--c-muted);
+  --color-faint: var(--c-faint);
+  --color-accent: var(--c-accent);
+  --color-accent-ink: var(--c-accent-ink);
+  --color-on-accent: #11120f;
+  --color-info: var(--c-info);
+  --color-info-ink: var(--c-info-ink);
+  --color-warn: var(--c-warn);
+  --color-warn-ink: var(--c-warn-ink);
+  --color-danger: var(--c-danger);
+  --color-danger-ink: var(--c-danger-ink);
+  --color-uni: var(--c-uni);
+  --color-uni-ink: var(--c-uni-ink);
+}
+
+:root {
+  color-scheme: light;
+  --c-bg: #f4f2ec;
+  --c-surface: #ffffff;
+  --c-surface-2: #ebe8e0;
+  --c-surface-3: #ddd9ce;
+  --c-line: #dedad0;
+  --c-line-strong: #c9c4b7;
+  --c-ink: #161613;
+  --c-ink-2: #34332e;
+  --c-muted: #5f5c54;
+  --c-faint: #8a867c;
+  --c-accent: #c4ec2e;
+  --c-accent-ink: #3f5c00;
+  --c-info: #46b0ea;
+  --c-info-ink: #0b6596;
+  --c-warn: #f2b233;
+  --c-warn-ink: #925300;
+  --c-danger: #f0604e;
+  --c-danger-ink: #b3291b;
+  --c-uni: #a58bff;
+  --c-uni-ink: #5b3fc0;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --c-bg: #0e0e0c;
+    --c-surface: #181815;
+    --c-surface-2: #22221e;
+    --c-surface-3: #2e2e29;
+    --c-line: #2a2a25;
+    --c-line-strong: #3b3b35;
+    --c-ink: #f3f1ea;
+    --c-ink-2: #d6d3ca;
+    --c-muted: #a29f95;
+    --c-faint: #6f6c64;
+    --c-accent: #cdf23f;
+    --c-accent-ink: #d4f25e;
+    --c-info: #5cbcf2;
+    --c-info-ink: #8fd0f5;
+    --c-warn: #f5ba45;
+    --c-warn-ink: #f7c868;
+    --c-danger: #ff6b59;
+    --c-danger-ink: #ff8c7e;
+    --c-uni: #b39dff;
+    --c-uni-ink: #c4b3ff;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --c-bg: #0e0e0c;
+  --c-surface: #181815;
+  --c-surface-2: #22221e;
+  --c-surface-3: #2e2e29;
+  --c-line: #2a2a25;
+  --c-line-strong: #3b3b35;
+  --c-ink: #f3f1ea;
+  --c-ink-2: #d6d3ca;
+  --c-muted: #a29f95;
+  --c-faint: #6f6c64;
+  --c-accent: #cdf23f;
+  --c-accent-ink: #d4f25e;
+  --c-info: #5cbcf2;
+  --c-info-ink: #8fd0f5;
+  --c-warn: #f5ba45;
+  --c-warn-ink: #f7c868;
+  --c-danger: #ff6b59;
+  --c-danger-ink: #ff8c7e;
+  --c-uni: #b39dff;
+  --c-uni-ink: #c4b3ff;
+}
+
+body {
+  background: var(--c-bg);
+  color: var(--c-ink);
+  font-family: var(--font-sans);
+  font-feature-settings: "tnum" 0;
+}
+
+.font-display {
+  letter-spacing: 0.005em;
+}
+
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+    scroll-behavior: smooth;
+  }
+
+  /* Modern native <dialog> scroll containment & top-layer animations */
+  dialog:modal {
+    overscroll-behavior: contain;
+  }
+
+  dialog {
+    opacity: 0;
+    transition-property: opacity, transform, display, overlay;
+    transition-duration: 0.26s;
+    transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+    transition-behavior: allow-discrete;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    dialog {
+      transform: translateY(18px) scale(0.96);
+    }
+  }
+
+  dialog[open] {
+    opacity: 1;
+    @starting-style {
+      opacity: 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    dialog[open] {
+      transform: translateY(0) scale(1);
+      @starting-style {
+        transform: translateY(18px) scale(0.96);
+      }
+    }
+  }
+
+  dialog::backdrop {
+    background-color: rgba(2, 6, 23, 0);
+    backdrop-filter: blur(0px);
+    overflow: hidden;
+    overscroll-behavior: contain;
+    transition-property: background-color, backdrop-filter, display, overlay;
+    transition-duration: 0.26s;
+    transition-timing-function: ease-out;
+    transition-behavior: allow-discrete;
+  }
+
+  dialog[open]::backdrop {
+    background-color: rgba(10, 10, 8, 0.72);
+    backdrop-filter: blur(5px);
+    @starting-style {
+      background-color: rgba(2, 6, 23, 0);
+      backdrop-filter: blur(0px);
+    }
+  }
+
+  input[type="number"]::-webkit-inner-spin-button,
+  input[type="number"]::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+}
+
+.pt-safe {
+  padding-top: max(calc(env(safe-area-inset-top, 0px) + 0.6rem), 0.75rem);
+}
+/* Home-screen app on iPhone: clear the Dynamic Island even when the inset reads 0 */
+@media (display-mode: standalone) {
+  .pt-safe {
+    padding-top: max(calc(env(safe-area-inset-top, 0px) + 1.65rem), 3.9rem);
+  }
+}
+
+.pb-safe {
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+}
+
+/* Smooth CSS Grid height accordion (0fr -> 1fr without layout thrash) */
+.accordion-wrap {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 220ms ease;
+}
+
+.accordion-wrap[data-open="true"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.accordion-inner {
+  overflow: hidden;
+}
+
+/* GPU-composited silky fade-out / fade-in stage (settles at transform:none so sticky & backdrop-blur work natively) */
+.smooth-stage {
+  transition:
+    opacity 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.smooth-stage[data-fading="out"] {
+  opacity: 0;
+  transform: translate3d(0, 6px, 0);
+  pointer-events: none;
+  transition:
+    opacity 130ms ease-out,
+    transform 130ms ease-out;
+}
+
+.smooth-stage[data-fading="in"] {
+  opacity: 1;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes card-soft-in {
+    from {
+      opacity: 0;
+      transform: translate3d(0, 10px, 0);
+    }
+    to {
+      opacity: 1;
+      transform: translate3d(0, 0, 0);
+    }
+  }
+
+  .animate-card-cascade {
+    animation: card-soft-in 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .animate-panel-enter {
+    animation: card-soft-in 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  @keyframes timer-pop-up {
+    from {
+      opacity: 0;
+      transform: translate3d(0, 20px, 0) scale(0.96);
+    }
+    to {
+      opacity: 1;
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+  }
+
+  .animate-timer-bar {
+    animation: timer-pop-up 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  @keyframes gemini-shimmer {
+    0% {
+      background-position: 200% 0;
+    }
+    100% {
+      background-position: -200% 0;
+    }
+  }
+
+  .gemini-shimmer-bar {
+    background: linear-gradient(
+      90deg,
+      color-mix(in oklab, var(--c-surface-2) 80%, transparent) 0%,
+      color-mix(in oklab, var(--c-accent) 28%, transparent) 40%,
+      color-mix(in oklab, var(--c-surface-2) 80%, transparent) 100%
+    );
+    background-size: 220% 100%;
+    animation: gemini-shimmer 1.8s ease-in-out infinite;
+  }
+}
+
+/* AI coach chat shell. Keyboard closed: fill the whole physical screen (--app-h;
+   iOS home-screen apps report a short viewport when the page does not scroll,
+   which left a gap under the nav). Keyboard open: shrink to the visible area so the composer sits right
+   above the keyboard (vars set by useVisualViewport). */
+.chat-shell {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--app-h, 100dvh);
+}
+.chat-canvas {
+  height: var(--app-h, 100dvh);
+  pointer-events: none;
+}
+.chat-shell[data-kb='1'] {
+  bottom: auto;
+  top: var(--vv-top, 0px);
+  height: var(--vv-h, 100dvh);
+}

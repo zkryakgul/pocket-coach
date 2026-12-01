@@ -1,0 +1,24 @@
+# What `gcloud run deploy --source .` uploads. Kept separate from .gitignore on
+# purpose: locally downloaded exercise GIFs (public/gifs/*.gif) are not in git but
+# must still ship with the container.
+.gcloudignore
+.git
+.gitignore
+node_modules/
+dist/
+data/
+*.sqlite
+*.sqlite-*
+*.bak
+.env*
+.deploy.env
+.secrets/
+.orca/
+*.pem
+*.key
+*-credentials*.json
+service-account*.json
+*.log
+coverage/
+tests/
+docs/
