@@ -1,3 +1,4 @@
+import { getLanguage, setLanguage } from './language.js';
 import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -56,6 +57,10 @@ export function renameHtml(html, appName) {
     .replace(/(<meta name="apple-mobile-web-app-title" content=")[^"]*(")/, `$1${safe}$2`);
 }
 
+export function injectLang(html, lang) {
+  return html.replace(/<html[^>]*>/, `<html lang="${lang}" data-lang="${lang}">`);
+}
+
 export function createApp({ dbPath, gcsSync } = {}) {
   const dbManager = new DbManager(dbPath, { gcsSync });
   const auth = createAuthHandlers();
@@ -88,6 +93,16 @@ export function createApp({ dbPath, gcsSync } = {}) {
   app.use('/api', auth.middleware);
 
   // Main day bundle (workout, progressive overload, nutrition, metrics)
+  app.post('/api/settings/language', async (req, res) => {
+    try {
+      const language = setLanguage(dbManager.db, req.body?.language);
+      await dbManager.persist();
+      res.json({ ok: true, language });
+    } catch (err) {
+      res.status(400).json({ error: err.message });
+    }
+  });
+
   app.get('/api/day', (req, res) => {
     try {
       const date = String(req.query.date || todayIso());
@@ -444,8 +459,8 @@ export function createApp({ dbPath, gcsSync } = {}) {
       const range = String(req.query.range || 'day');
       const markdown =
         range === 'week'
-          ? formatWeekCoachExport(dbManager, date)
-          : formatSingleDayBlock(dbManager, date, true);
+          ? formatWeekCoachExport(dbManager, date, getLanguage(dbManager.db))
+          : formatSingleDayBlock(dbManager, date, true, getLanguage(dbManager.db));
       res.json({ date, range, markdown });
     } catch (err) {
       res.status(500).json({ error: err.message });
@@ -561,7 +576,7 @@ export function createApp({ dbPath, gcsSync } = {}) {
     const html = renameHtml(fs.readFileSync(distIndex, 'utf8'), appName);
     const sendIndex = (_req, res) => {
       res.setHeader('Cache-Control', 'no-cache');
-      res.type('html').send(html);
+      res.type('html').send(injectLang(html, getLanguage(dbManager.db)));
     };
     app.get('/', sendIndex);
     app.use(express.static(distDir, { index: false }));

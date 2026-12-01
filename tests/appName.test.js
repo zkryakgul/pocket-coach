@@ -14,3 +14,10 @@ test('APP_NAME renames the tab title and the home-screen title', () => {
 test('without APP_NAME the html is untouched', () => {
   assert.equal(renameHtml(HTML, ''), HTML);
 });
+
+test('the served page carries the server language for the first paint', async () => {
+  const { injectLang } = await import('../server/app.js');
+  const html = '<!doctype html><html lang="tr"><head></head></html>';
+  assert.ok(injectLang(html, 'en').includes('<html lang="en" data-lang="en">'));
+  assert.ok(injectLang(html, 'tr').includes('<html lang="tr" data-lang="tr">'));
+});

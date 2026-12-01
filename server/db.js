@@ -5,6 +5,7 @@ import crypto from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { WEEKLY_SCHEDULE } from '../shared/programData.js';
 import { getProfile } from './profile.js';
+import { getLanguage } from './language.js';
 import {
   ensurePlanSchema,
   seedPlanIfEmpty,
@@ -438,6 +439,7 @@ export class DbManager {
     return {
       date: dateStr,
       profile: getProfile(),
+      language: getLanguage(this.db),
       plan,
       week: getWeek(this.db, weekFrom, 7),
       context: getContextForDate(this.db, dateStr),

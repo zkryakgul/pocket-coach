@@ -73,3 +73,9 @@ test('warmupPlan parses timed unilateral and rep-based warm-ups', () => {
   assert.equal(r.sec, null);
   assert.equal(r.steps.length, 2);
 });
+
+test('warmupPlan reads English prescriptions the same as Turkish ones', () => {
+  const w = { executionType: 'unilateral' };
+  assert.deepEqual(warmupPlan({ ...w, prescription: '2 sets × 30 sec (each leg)' }), warmupPlan({ ...w, prescription: '2 set × 30 sn (her bacak)' }));
+  assert.deepEqual(warmupPlan({ prescription: '2 sets × 10 reps' }), warmupPlan({ prescription: '2 set × 10 tekrar' }));
+});

@@ -59,3 +59,30 @@ test('prep lead-in can announce a custom line (side switch)', () => {
   });
   assert.deepEqual(cueForSecond('prep', 3, { prepTotalSec: 10 }), { say: '3' });
 });
+
+test('English cues', async (tt) => {
+  const { setVoiceLang, getVoiceLang, phrase } = await import('../src/audio/voiceCues.js');
+  tt.after(() => setVoiceLang('tr'));
+  setVoiceLang('en');
+  assert.equal(getVoiceLang(), 'en');
+  assert.deepEqual(cueForSecond('start', 0), { say: 'Go' });
+  assert.deepEqual(cueForSecond('prep', 10, { prepTotalSec: 10 }), { say: 'Get ready' });
+  assert.deepEqual(cueForSecond('rest', 10), { say: 'Ten seconds' });
+  assert.equal(nextUpPhrase({ setNumber: 3, totalSets: 3 }), 'Last set.');
+  assert.equal(nextUpPhrase({ setNumber: 2, totalSets: 3, side: 'left' }), 'Set 2, left side.');
+  assert.equal(nextUpPhrase({ exerciseName: 'Side Plank', setNumber: 1, totalSets: 2, newExercise: true }), 'Next exercise: Side Plank. 2 sets.');
+  assert.equal(restStartPhrase(90), 'Rest. 90 seconds.');
+  assert.equal(restStartPhrase(120), 'Rest. 2 minutes.');
+  assert.equal(phrase('workoutDone'), 'Workout done. Great work.');
+  assert.equal(toneFor('Get ready'), 'double');
+  assert.equal(toneFor('Go'), 'go');
+  assert.equal(toneFor('Rest. 90 seconds.'), 'down');
+  assert.equal(toneFor('Ten seconds'), 'double');
+});
+
+test('Turkish stays the default voice language', async () => {
+  const { getVoiceLang, phrase } = await import('../src/audio/voiceCues.js');
+  assert.equal(getVoiceLang(), 'tr');
+  assert.equal(phrase('workoutDone'), 'Antrenman tamam. Eline sağlık.');
+  assert.equal(phrase('switchSide', { side: 'Sağ' }), 'Taraf değiştir. Sağ taraf.');
+});

@@ -94,7 +94,7 @@ export function isWorkoutComplete(bundle) {
  * into guided steps. Unilateral moves get a left and a right step per set.
  */
 export function warmupPlan(w) {
-  const m = /(\d+)\s*set\s*[×x]\s*(\d+)\s*(sn|saniye|tekrar)/i.exec(w?.prescription || '');
+  const m = /(\d+)\s*sets?\s*[×x]\s*(\d+)\s*(sn|saniye|tekrar|sec|s|reps?)\b/i.exec(w?.prescription || '');
   const sets = m ? Number(m[1]) : 1;
   const amount = m ? Number(m[2]) : 0;
   const timed = m ? /^s/i.test(m[3]) : false;

@@ -11,6 +11,7 @@ import {
   Trash2,
   TrendingDown,
 } from 'lucide-react';
+import { t } from '../i18n/core.js';
 import { resolveProfile } from '../../shared/profile.js';
 import CoachMarkdown from './CoachMarkdown.jsx';
 
@@ -54,7 +55,7 @@ function WeightSvgChart({ points, profile }) {
   if (validPoints.length === 0) {
     return (
       <div className="h-40 flex items-center justify-center text-xs text-faint">
-        Henüz kilo kaydı yok.
+        {t('metrics.noWeight')}
       </div>
     );
   }
@@ -109,7 +110,7 @@ function WeightSvgChart({ points, profile }) {
           strokeWidth="1"
         />
         <text x={w - padX} y={baselineY - 5} textAnchor="end" className="fill-muted text-[9px]">
-          Başlangıç: {profile.baselineWeightKg} kg
+          {t('metrics.baselineLine', { kg: profile.baselineWeightKg })}
         </text>
 
         {/* 7-Day Moving Average Smooth Line */}
@@ -178,10 +179,10 @@ function WeightSvgChart({ points, profile }) {
       {validPoints.length > 2 && (
         <div className="flex items-center justify-center gap-4 text-[10px] text-muted">
           <span className="flex items-center gap-1">
-            <span className="w-2.5 h-1 rounded bg-accent inline-block" /> Günlük Tartı
+            <span className="w-2.5 h-1 rounded bg-accent inline-block" /> {t('metrics.dailyWeigh')}
           </span>
           <span className="flex items-center gap-1">
-            <span className="w-2.5 h-1 rounded bg-info inline-block" /> 7 Günlük Gerçek Trend
+            <span className="w-2.5 h-1 rounded bg-info inline-block" /> {t('metrics.trend7')}
           </span>
         </div>
       )}
@@ -247,7 +248,7 @@ export default function MetricsView({
         waist_cm: waistInput === '' ? null : Number(waistInput),
         steps: stepsInput === '' ? 0 : Number(stepsInput),
       });
-      setSavedMsg('Kaydedildi ✓');
+      setSavedMsg(t('metrics.savedCheck'));
       setTimeout(() => setSavedMsg(''), 2000);
     } finally {
       setSaving(false);
@@ -299,7 +300,7 @@ export default function MetricsView({
         body: JSON.stringify({ compareWithId, date: bundle.date }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Analiz yapılamadı.');
+      if (!res.ok) throw new Error(data.error || t('metrics.analysisFailed'));
       if (data.bundle && onBundleUpdated) {
         onBundleUpdated(data.bundle);
       }
@@ -326,15 +327,15 @@ export default function MetricsView({
       {/* Summary KPI Cards */}
       <div className="grid grid-cols-3 gap-2.5">
         <div className="rounded-2xl bg-surface/90 border border-line p-3">
-          <div className="text-[11px] text-muted">Güncel Kilo</div>
+          <div className="text-[11px] text-muted">{t('metrics.currentWeight')}</div>
           <div className="text-lg font-extrabold text-ink tabular-nums mt-0.5">
             {latestWeight} <span className="text-xs font-normal text-muted">kg</span>
           </div>
-          <div className="text-[10px] text-accent-ink font-semibold">VKİ: {bmi}</div>
+          <div className="text-[10px] text-accent-ink font-semibold">{t('metrics.bmi', { bmi })}</div>
         </div>
 
         <div className="rounded-2xl bg-surface/90 border border-line p-3">
-          <div className="text-[11px] text-muted">Toplam Değişim</div>
+          <div className="text-[11px] text-muted">{t('metrics.totalChange')}</div>
           <div
             className={`text-lg font-extrabold tabular-nums mt-0.5 ${
               diffKg <= 0 ? 'text-accent-ink' : 'text-warn-ink'
@@ -342,15 +343,15 @@ export default function MetricsView({
           >
             {diffKg > 0 ? `+${diffKg}` : diffKg} kg
           </div>
-          <div className="text-[10px] text-muted">Hedef: -{profile.weeklyLossTargetKg?.[1] ?? 0.5}/hf</div>
+          <div className="text-[10px] text-muted">{t('metrics.weeklyTarget', { kg: profile.weeklyLossTargetKg?.[1] ?? 0.5 })}</div>
         </div>
 
         <div className="rounded-2xl bg-surface/90 border border-line p-3">
-          <div className="text-[11px] text-muted">Bugün Adım</div>
+          <div className="text-[11px] text-muted">{t('metrics.stepsToday')}</div>
           <div className="text-lg font-extrabold text-info-ink tabular-nums mt-0.5">
             {bundle.metrics?.steps || 0}
           </div>
-          <div className="text-[10px] text-muted">Hedef: {Math.round(profile.targets.stepsTarget / 1000)}k</div>
+          <div className="text-[10px] text-muted">{t('metrics.stepsTarget', { k: Math.round(profile.targets.stepsTarget / 1000) })}</div>
         </div>
       </div>
 
@@ -360,14 +361,14 @@ export default function MetricsView({
         className="rounded-2xl bg-surface/90 border border-line p-4 space-y-3"
       >
         <div className="flex items-center justify-between">
-          <h2 className="text-sm font-bold text-ink">Ölçüm & Adım Kaydı ({bundle.date})</h2>
+          <h2 className="text-sm font-bold text-ink">{t('metrics.logTitle', { date: bundle.date })}</h2>
           {savedMsg && <span className="text-xs font-semibold text-accent-ink">{savedMsg}</span>}
         </div>
 
         <div className="grid grid-cols-3 gap-2.5">
           <label className="space-y-1 block">
             <span className="text-[11px] text-muted flex items-center gap-1">
-              <Scale className="w-3.5 h-3.5 text-accent-ink" /> Kilo (kg)
+              <Scale className="w-3.5 h-3.5 text-accent-ink" /> {t('metrics.weightKg')}
             </span>
             <input
               type="number"
@@ -382,13 +383,13 @@ export default function MetricsView({
 
           <label className="space-y-1 block">
             <span className="text-[11px] text-muted flex items-center gap-1">
-              <Ruler className="w-3.5 h-3.5 text-uni-ink" /> Bel (cm)
+              <Ruler className="w-3.5 h-3.5 text-uni-ink" /> {t('metrics.waistCm')}
             </span>
             <input
               type="number"
               inputMode="decimal"
               step="0.5"
-              placeholder="Opsiyonel"
+              placeholder={t('metrics.optional')}
               value={waistInput}
               onChange={(e) => setWaistInput(e.target.value)}
               className="w-full rounded-xl bg-bg border border-line px-2.5 py-2.5 text-sm font-bold text-ink placeholder:text-faint placeholder:font-normal focus:outline-none focus:border-accent"
@@ -397,7 +398,7 @@ export default function MetricsView({
 
           <label className="space-y-1 block">
             <span className="text-[11px] text-muted flex items-center gap-1">
-              <Footprints className="w-3.5 h-3.5 text-info-ink" /> Adım
+              <Footprints className="w-3.5 h-3.5 text-info-ink" /> {t('metrics.steps')}
             </span>
             <input
               type="number"
@@ -418,14 +419,14 @@ export default function MetricsView({
         >
           {saving ? (
             <>
-              <Loader2 className="w-4 h-4 animate-spin" /> Kaydediliyor...
+              <Loader2 className="w-4 h-4 animate-spin" /> {t('metrics.saving')}
             </>
           ) : savedMsg ? (
             <>
-              <Check className="w-4 h-4" /> Kaydedildi
+              <Check className="w-4 h-4" /> {t('app.saved')}
             </>
           ) : (
-            'Ölçümleri Kaydet'
+            t('metrics.save')
           )}
         </button>
       </form>
@@ -435,9 +436,9 @@ export default function MetricsView({
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-2">
             <TrendingDown className="w-4 h-4 text-accent-ink" />
-            <h3 className="text-sm font-bold text-ink">Kilo & Gerçek Yağ Kaybı Trendi</h3>
+            <h3 className="text-sm font-bold text-ink">{t('metrics.trendTitle')}</h3>
           </div>
-          <span className="text-[11px] text-muted">{profile.heightCm} cm • Başlangıç {profile.baselineWeightKg} kg</span>
+          <span className="text-[11px] text-muted">{t('metrics.heightBaseline', { cm: profile.heightCm, kg: profile.baselineWeightKg })}</span>
         </div>
         <WeightSvgChart profile={profile} points={bundle.weightHistory} />
       </div>
@@ -447,10 +448,10 @@ export default function MetricsView({
         <div className="flex items-center justify-between gap-2">
           <div>
             <h3 className="text-sm font-bold text-ink">
-              Postür & Vücut Gelişim Takibi (APT / Omuz)
+              {t('metrics.postureTitle')}
             </h3>
             <p className="text-xs text-muted">
-              Haftalık yan profil çek; AI Koç önceki halinle kıyaslasın
+              {t('metrics.postureHint')}
             </p>
           </div>
 
@@ -472,15 +473,15 @@ export default function MetricsView({
             ) : (
               <Camera className="w-4 h-4" />
             )}
-            Fotoğraf Ekle
+            {t('metrics.addPhoto')}
           </button>
         </div>
 
         <div className="flex gap-1.5">
           {[
-            { id: 'side', label: 'Yan Profil (APT & Omuz)' },
-            { id: 'front', label: 'Ön Görünüm' },
-            { id: 'back', label: 'Arka / Sırt' },
+            { id: 'side', label: t('metrics.viewSide') },
+            { id: 'front', label: t('metrics.viewFront') },
+            { id: 'back', label: t('metrics.viewBack') },
           ].map((v) => (
             <button
               key={v.id}
@@ -504,21 +505,21 @@ export default function MetricsView({
               <div className="grid grid-cols-2 gap-2.5">
                 <div className="space-y-1">
                   <div className="text-[11px] font-bold text-muted text-center">
-                    İlk Kayıt ({earliestSameViewPhoto.date})
+                    {t('metrics.firstPhoto', { date: earliestSameViewPhoto.date })}
                   </div>
                   <img
                     src={earliestSameViewPhoto.imageUrl}
-                    alt="İlk postür kaydı"
+                    alt={t('metrics.firstPhotoAlt')}
                     className="w-full h-48 object-cover rounded-xl bg-bg border border-line"
                   />
                 </div>
                 <div className="space-y-1">
                   <div className="text-[11px] font-bold text-accent-ink text-center">
-                    Güncel ({latestPhoto.date})
+                    {t('metrics.latestPhoto', { date: latestPhoto.date })}
                   </div>
                   <img
                     src={latestPhoto.imageUrl}
-                    alt="Güncel postür kaydı"
+                    alt={t('metrics.latestPhotoAlt')}
                     className="w-full h-48 object-cover rounded-xl bg-bg border border-accent/40"
                   />
                 </div>
@@ -527,13 +528,13 @@ export default function MetricsView({
               <div className="relative">
                 <img
                   src={latestPhoto.imageUrl}
-                  alt="Postür kaydı"
+                  alt={t('metrics.photoAlt')}
                   className="w-full max-h-64 object-contain rounded-xl bg-bg border border-line"
                 />
                 <button
                   type="button"
                   onClick={() => handleDeletePhoto(latestPhoto.id)}
-                  title="Fotoğrafı sil"
+                  title={t('metrics.deletePhoto')}
                   className="absolute top-2 right-2 p-2 rounded-xl bg-bg/80 text-ink-2 hover:text-danger-ink"
                 >
                   <Trash2 className="w-4 h-4" />
@@ -551,14 +552,14 @@ export default function MetricsView({
             >
               {analyzingId === latestPhoto.id ? (
                 <>
-                  <Loader2 className="w-4 h-4 animate-spin" /> Gemini 4 Neon Postürünü İnceliyor...
+                  <Loader2 className="w-4 h-4 animate-spin" /> {t('metrics.analysing')}
                 </>
               ) : (
                 <>
                   <Sparkles className="w-4 h-4" />
                   {earliestSameViewPhoto
-                    ? 'İlk Kayıt ile Güncel Duruşumu Karşılaştır (Neon)'
-                    : 'Duruşumu Gemini 4 Neon’a Yorumlat'}
+                    ? t('metrics.compare')
+                    : t('metrics.analyse')}
                 </>
               )}
             </button>
@@ -570,7 +571,7 @@ export default function MetricsView({
             {latestPhoto.ai_summary && (
               <div className="rounded-xl bg-bg border border-uni/30 p-3.5">
                 <div className="text-[11px] font-extrabold text-uni-ink mb-1.5">
-                  ✨ Gemini 4 Neon Postür Değerlendirmesi
+                  {t('metrics.analysisTitle')}
                 </div>
                 <CoachMarkdown content={latestPhoto.ai_summary} />
               </div>
@@ -578,8 +579,7 @@ export default function MetricsView({
           </div>
         ) : (
           <p className="text-xs text-faint py-1">
-            Henüz postür fotoğrafı yüklenmedi. Fotoğraflar dışarıya çıkmaz, şifreli veritabanının
-            içinde saklanır.
+            {t('metrics.noPhotos')}
           </p>
         )}
       </div>
@@ -588,7 +588,7 @@ export default function MetricsView({
       <div className="rounded-2xl bg-surface/90 border border-line p-4 space-y-2.5">
         <div className="flex items-center gap-2">
           <Calendar className="w-4 h-4 text-accent-ink" />
-          <h3 className="text-sm font-bold text-ink">Önümüzdeki 7 Gün</h3>
+          <h3 className="text-sm font-bold text-ink">{t('metrics.next7')}</h3>
         </div>
         <div className="space-y-1.5">
           {(bundle.week || []).map((item) => {
@@ -611,7 +611,7 @@ export default function MetricsView({
                   <div className="text-[11px] text-muted truncate">{item.subtitle}</div>
                 </div>
                 <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-surface-2 text-ink-2 shrink-0">
-                  {{ strength: 'Ağırlık', cardio: 'Kardiyo', mobility: 'Mobilite', rest: 'Dinlenme' }[item.kind] || item.kind}
+                  {['strength', 'cardio', 'mobility', 'rest'].includes(item.kind) ? t(`kind.${item.kind}`) : item.kind}
                 </span>
               </button>
             );

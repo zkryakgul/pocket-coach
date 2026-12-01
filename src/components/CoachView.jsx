@@ -10,13 +10,9 @@ import {
   X,
 } from 'lucide-react';
 import CoachMarkdown from './CoachMarkdown.jsx';
+import { t } from '../i18n/core.js';
 
-const QUICK_PROMPTS = [
-  'Bugünkü antrenmanım için önceki kayıtlara göre hedef ağırlıklarımı söyle.',
-  'Menü / ekran görüntüsü atıyorum, benim yerime en uygun yemeği seçip söyle.',
-  'Son 7 günümü, makrolarımı ve postür hedeflerimi tablo halinde analiz et.',
-  'Şu an dışarıdayım, kalan makroma göre ne yemeliyim?',
-];
+const QUICK_PROMPT_KEYS = ['coach.quick1', 'coach.quick2', 'coach.quick3', 'coach.quick4'];
 
 // Module-level session cache so switching tabs is instant & never flashes the empty state
 const coachCache = {
@@ -218,7 +214,7 @@ export default function CoachView({
     if (files.length === 0) return;
     const room = MAX_PHOTOS - photos.length;
     if (files.length > room) {
-      setError(`Bir mesajda en fazla ${MAX_PHOTOS} fotoğraf gönderebilirsin.`);
+      setError(t('coach.maxPhotos', { n: MAX_PHOTOS }));
     }
     const picked = files.slice(0, Math.max(0, room));
     const compressed = await Promise.all(
@@ -248,7 +244,7 @@ export default function CoachView({
     const optimisticUser = {
       id: `temp-u-${nowTs}`,
       role: 'user',
-      content: text || 'Bu görseli analiz et.',
+      content: text || t('coach.analyzeImage'),
       hasImage: photos.length > 0,
       imageCount: photos.length,
       model: selectedModel,
@@ -285,7 +281,7 @@ export default function CoachView({
 
       if (!res.ok || !res.body) {
         const errData = await res.json().catch(() => ({}));
-        throw new Error(errData.error || 'AI akışı başlatılamadı.');
+        throw new Error(errData.error || t('coach.streamFailed'));
       }
 
       const reader = res.body.getReader();
@@ -330,7 +326,7 @@ export default function CoachView({
             onDataMutated();
           }
         } else if (eventType === 'error') {
-          throw new Error(payload.error || 'AI yanıt hatası');
+          throw new Error(payload.error || t('coach.replyError'));
         }
       };
 
@@ -379,7 +375,7 @@ export default function CoachView({
                   <Sparkles className="w-3.5 h-3.5 text-accent-ink animate-pulse" />
                 </div>
                 <span className="text-xs font-semibold text-muted">
-                  Sohbet hazırlanıyor...
+                  {t('coach.preparing')}
                 </span>
               </div>
               <div className="h-3.5 w-11/12 rounded-full gemini-shimmer-bar" />
@@ -393,18 +389,18 @@ export default function CoachView({
             <div className="space-y-1.5">
               <div className="inline-flex items-center gap-1.5 text-xs font-bold text-accent-ink">
                 <Sparkles className="w-4 h-4" />
-                <span>Merhaba kanka</span>
+                <span>{t('coach.hello')}</span>
               </div>
               <h2 className="text-xl font-extrabold tracking-tight text-ink">
-                Bugün beslenme veya antrenmanda neyi kaydedelim?
+                {t('coach.emptyPrompt')}
               </h2>
               <p className="text-xs text-muted leading-relaxed">
-                Yediğin öğünü, içtiğin suyu veya menü fotoğrafını doğrudan gönder; veritabanına otomatik işlenir.
+                {t('coach.emptyHint')}
               </p>
             </div>
 
             <div className="grid grid-cols-1 gap-2">
-              {QUICK_PROMPTS.map((q, idx) => (
+              {QUICK_PROMPT_KEYS.map((k) => t(k)).map((q, idx) => (
                 <button
                   key={idx}
                   type="button"
@@ -428,7 +424,7 @@ export default function CoachView({
                     <div className="max-w-[84%] rounded-3xl rounded-br-md bg-surface-2/95 border border-line-strong/70 text-ink px-4 py-2.5 text-[13.5px] leading-relaxed shadow-sm">
                       {m.hasImage && (
                         <div className="text-[11px] font-semibold text-accent-ink mb-1">
-                          📷 {m.imageCount > 1 ? `${m.imageCount} fotoğraf eklendi` : 'Fotoğraf eklendi'}
+                          📷 {m.imageCount > 1 ? t('coach.photosAdded', { n: m.imageCount }) : t('coach.photoAdded')}
                         </div>
                       )}
                       <div className="whitespace-pre-wrap">{m.content}</div>
@@ -447,7 +443,7 @@ export default function CoachView({
                       <div className="w-6 h-6 rounded-full bg-accent/20 border border-accent/30 text-accent-ink flex items-center justify-center">
                         <Sparkles className={`w-3.5 h-3.5 ${m.streaming ? 'animate-pulse' : ''}`} />
                       </div>
-                      <span className="text-xs font-bold text-ink-2">AI Koç</span>
+                      <span className="text-xs font-bold text-ink-2">{t('coach.name')}</span>
                       {m.model && (
                         <span
                           className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${badge.pillClass}`}
@@ -461,7 +457,7 @@ export default function CoachView({
                       <button
                         type="button"
                         onClick={() => handleCopyMsg(m)}
-                        aria-label="Yanıtı kopyala"
+                        aria-label={t('coach.copy')}
                         className="p-1.5 rounded-lg text-faint hover:text-ink-2 hover:bg-surface-2/60 transition-colors"
                       >
                         {copiedId === m.id ? (
@@ -501,10 +497,10 @@ export default function CoachView({
                       <div className="space-y-2 py-1">
                         <div className="text-xs font-medium text-muted">
                           {streamPhase === 'planning'
-                            ? 'Neon planı hazırlıyor (1–2 dk sürebilir)...'
+                            ? t('coach.phasePlanning')
                             : streamPhase === 'tools'
-                            ? 'Veritabanına kaydediliyor...'
-                            : 'Yanıt hazırlanıyor...'}
+                            ? t('coach.phaseTools')
+                            : t('coach.phaseReply')}
                         </div>
                         <div className="h-3 w-4/5 rounded-full gemini-shimmer-bar" />
                         <div className="h-3 w-3/5 rounded-full gemini-shimmer-bar" />
@@ -532,11 +528,11 @@ export default function CoachView({
             <button
               type="button"
               onClick={scrollToLatestSmooth}
-              aria-label="En son mesaja in"
+              aria-label={t('coach.scrollDownAria')}
               className="pointer-events-auto flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface/95 border border-line-strong/80 text-xs font-semibold text-ink-2 shadow-lg backdrop-blur-md active:scale-95"
             >
               <ArrowDown className="w-3.5 h-3.5 text-accent-ink" />
-              <span>En alta in</span>
+              <span>{t('coach.scrollDown')}</span>
             </button>
           </div>
         )}
@@ -548,13 +544,13 @@ export default function CoachView({
                 <div key={idx} className="relative shrink-0">
                   <img
                     src={src}
-                    alt={`Fotoğraf ${idx + 1}`}
+                    alt={t('coach.photoN', { n: idx + 1 })}
                     className="h-16 w-16 rounded-2xl border border-line-strong object-cover"
                   />
                   <button
                     type="button"
                     onClick={() => removePhoto(idx)}
-                    aria-label={`Fotoğraf ${idx + 1} kaldır`}
+                    aria-label={t('coach.removePhotoN', { n: idx + 1 })}
                     className="absolute -top-1.5 -right-1.5 p-1 rounded-full bg-bg border border-line-strong text-ink"
                   >
                     <X className="w-3 h-3" />
@@ -565,7 +561,7 @@ export default function CoachView({
                 <button
                   type="button"
                   onClick={() => photoInputRef.current?.click()}
-                  aria-label="Bir fotoğraf daha ekle"
+                  aria-label={t('coach.addAnotherPhoto')}
                   className="h-16 w-16 shrink-0 rounded-2xl border border-dashed border-line-strong text-muted flex flex-col items-center justify-center text-[10px] gap-0.5"
                 >
                   <Camera className="w-4 h-4" />
@@ -593,7 +589,7 @@ export default function CoachView({
             <button
               type="button"
               onClick={() => photoInputRef.current?.click()}
-              aria-label="Yemek veya postür fotoğrafı ekle"
+              aria-label={t('coach.addPhoto')}
               className="w-10 h-10 rounded-full hover:bg-surface-2 text-ink-2 flex items-center justify-center shrink-0 transition-colors active:scale-95"
             >
               <Camera className="w-5 h-5" />
@@ -607,9 +603,9 @@ export default function CoachView({
               onChange={(e) => {
                 setInput(e.target.value);
                 // grow with the text up to max-h, like Gemini
-                const t = e.target;
-                t.style.height = 'auto';
-                t.style.height = `${Math.min(t.scrollHeight, 112)}px`;
+                const ta = e.target;
+                ta.style.height = 'auto';
+                ta.style.height = `${Math.min(ta.scrollHeight, 112)}px`;
               }}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && !e.shiftKey) {
@@ -617,14 +613,14 @@ export default function CoachView({
                   sendPrompt();
                 }
               }}
-              placeholder="AI Koç'a yaz veya fotoğraf ekle..."
+              placeholder={t('coach.inputPlaceholder')}
               className="flex-1 max-h-28 bg-transparent px-1.5 py-2 text-base text-ink placeholder:text-faint focus:outline-none resize-none"
             />
 
             <button
               type="submit"
               disabled={sending || (!input.trim() && photos.length === 0)}
-              aria-label="Gönder"
+              aria-label={t('coach.send')}
               className="w-10 h-10 rounded-full bg-accent hover:bg-accent disabled:bg-surface-2 disabled:text-faint text-on-accent flex items-center justify-center shrink-0 font-bold transition-colors active:scale-95"
             >
               <Send className="w-4 h-4" />

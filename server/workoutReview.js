@@ -2,6 +2,9 @@
 // write the real numbers back into the plan, then let the planner adjust related
 // exercises. Runs at most once per workout date.
 import { addDays, getPlanForDate, patchExerciseTargets } from './plan.js';
+import { getLanguage } from './language.js';
+import { st } from './i18n.js';
+import { localizeExercise } from '../shared/i18n/localize.js';
 
 /** Last completed set weight per exercise vs. the plan default. Pure DB read. */
 export function computeWeightDiffs(db, date) {
@@ -55,12 +58,14 @@ export async function runWorkoutReview({ dbManager, date, today, runPlanner }) {
   // Mark first so a double tap can't trigger two planner calls.
   db.prepare('INSERT OR IGNORE INTO app_meta (key, value) VALUES (?, ?)').run(reviewKey(date), new Date().toISOString());
 
-  const lines = diffs.map((d) => `${d.name}: ${formatKg(d.planned)} → ${formatKg(d.actual)} kg`);
+  const lang = getLanguage(db);
+  const shown = (d) => localizeExercise({ slug: d.slug, name: d.name }, lang).label || d.name;
+  const lines = diffs.map((d) => `${shown(d)}: ${formatKg(d.planned)} → ${formatKg(d.actual)} kg`);
   const auto = patchExerciseTargets(db, {
     actor: 'coach',
     model: 'auto',
-    summary: `Ağırlıklar antrenmanına göre ayarlandı: ${lines.join(', ')}`,
-    reason: `${date} antrenmanında kullandığın ağırlıklar`,
+    summary: st(lang, 'review.summary', { lines: lines.join(', ') }),
+    reason: st(lang, 'review.reason', { date }),
     today,
     patches: diffs.map((d) => ({ slug: d.slug, weight_kg: d.actual })),
   });
@@ -78,18 +83,18 @@ Görevin: Bu gerçek güç seviyesine göre DİĞER şablonlardaki benzer hareke
       aiSummary = out.summary || '';
       changeIds.push(...(out.changeIds || []));
     } catch (err) {
-      aiSummary = `(Koç ek ayar yapamadı: ${err.message})`;
+      aiSummary = st(lang, 'review.coachFailed', { error: err.message });
     }
   }
 
-  const content = `🏋️ **Antrenman sonrası ayar**\n\nAntrenmanda kullandığın ağırlıkları programa işledim:\n${lines
+  const content = `${st(lang, 'review.title')}\n\n${st(lang, 'review.intro')}\n${lines
     .map((l) => `- ${l}`)
     .join('\n')}${aiSummary ? `\n\n${aiSummary}` : ''}`;
   const msg = dbManager.addCoachMessage({
     role: 'assistant',
     content,
     model: 'auto',
-    actions: [`Plan güncellendi (${changeIds.length} değişiklik)`],
+    actions: [st(lang, 'review.action', { n: changeIds.length })],
   });
   dbManager.scheduleSync();
   return { ran: true, diffs, changeIds, messageId: msg.id };

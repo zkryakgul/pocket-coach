@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Dumbbell, Lock } from 'lucide-react';
+import { t } from '../i18n/core.js';
 
 export default function PinLockScreen({ onUnlocked }) {
   const [pin, setPin] = useState('');
@@ -19,13 +20,13 @@ export default function PinLockScreen({ onUnlocked }) {
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || 'Hatalı PIN');
+        setError(data.error || t('pin.wrong'));
         setSubmitting(false);
         return;
       }
       onUnlocked();
     } catch {
-      setError('Bağlantı hatası.');
+      setError(t('pin.network'));
       setSubmitting(false);
     }
   };
@@ -45,7 +46,7 @@ export default function PinLockScreen({ onUnlocked }) {
         <div>
           <h1 className="text-xl font-extrabold text-ink">{document.title}</h1>
           <p className="text-xs text-muted mt-1">
-            Verilerine ve AI Koçuna erişmek için PIN / şifreni gir (bu cihazda 90 gün açık kalır).
+            {t('pin.prompt')}
           </p>
         </div>
 
@@ -55,7 +56,7 @@ export default function PinLockScreen({ onUnlocked }) {
             type="password"
             autoComplete="current-password"
             autoFocus
-            placeholder="PIN / Şifre"
+            placeholder={t('pin.placeholder')}
             value={pin}
             onChange={(e) => setPin(e.target.value)}
             className="w-full rounded-2xl bg-bg border border-line pl-10 pr-4 py-3.5 text-center text-lg font-extrabold tracking-wider text-ink focus:outline-none focus:border-accent"
@@ -69,7 +70,7 @@ export default function PinLockScreen({ onUnlocked }) {
           disabled={submitting}
           className="w-full py-3.5 rounded-2xl bg-accent hover:bg-accent disabled:opacity-50 text-on-accent font-extrabold text-sm active:scale-98"
         >
-          {submitting ? 'Kontrol ediliyor...' : 'Kilidi Aç'}
+          {submitting ? t('pin.checking') : t('pin.unlock')}
         </button>
       </form>
     </div>

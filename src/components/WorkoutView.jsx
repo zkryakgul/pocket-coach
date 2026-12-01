@@ -20,7 +20,9 @@ import {
   Users,
   Youtube,
 } from 'lucide-react';
-import { WARMUP_EXERCISES, YOUTUBE_TUTORIALS } from '../../shared/programData.js';
+import { getLang, t } from '../i18n/core.js';
+import { localizedWarmups } from '../../shared/i18n/localize.js';
+import { YOUTUBE_TUTORIALS } from '../../shared/programData.js';
 import { ContextChip, DayPlanPicker, DayStrip, PlanChangeBanner, dayLabel } from './PlanControls.jsx';
 import { useWakeLock } from '../hooks/useWakeLock.js';
 import { createCueTracker, unlockAudio } from '../audio/voiceCues.js';
@@ -35,13 +37,13 @@ function formatPrevSets(prev) {
     .map((s) => {
       if (s.duration_sec > 0) {
         return s.duration_sec >= 180 && s.duration_sec % 60 === 0
-          ? `${s.duration_sec / 60}dk`
-          : `${s.duration_sec}sn`;
+          ? t('unit.minShort', { n: s.duration_sec / 60 })
+          : t('unit.secShort', { n: s.duration_sec });
       }
       if (s.weight_kg > 0) {
         return `${s.weight_kg}kg×${s.reps}`;
       }
-      return `${s.reps} tekrar`;
+      return t('unit.reps', { n: s.reps });
     })
     .join(', ');
 }
@@ -110,7 +112,7 @@ function ExecutionStyleBanner({ ex }) {
       <div className="rounded-xl bg-uni/12 border border-uni/30 px-3 py-2 space-y-1">
         <div className="flex items-center gap-1.5 text-[11px] font-extrabold text-uni-ink uppercase tracking-wide">
           <ArrowLeftRight className="w-3.5 h-3.5 text-uni-ink shrink-0" />
-          <span>{ex.executionBadge || 'Tek Taraflı: Önce Sol → Sonra Sağ'}</span>
+          <span>{ex.executionBadge || t('exec.unilateral')}</span>
         </div>
         {ex.executionNote && (
           <p className="text-xs text-uni-ink/90 leading-relaxed">{ex.executionNote}</p>
@@ -124,7 +126,7 @@ function ExecutionStyleBanner({ ex }) {
       <div className="rounded-xl bg-warn/12 border border-warn/30 px-3 py-2 space-y-1">
         <div className="flex items-center gap-1.5 text-[11px] font-extrabold text-warn-ink uppercase tracking-wide">
           <Repeat className="w-3.5 h-3.5 text-warn-ink shrink-0" />
-          <span>{ex.executionBadge || 'Sağ–Sol Dönüşümlü'}</span>
+          <span>{ex.executionBadge || t('exec.alternating')}</span>
         </div>
         {ex.executionNote && (
           <p className="text-xs text-warn-ink/90 leading-relaxed">{ex.executionNote}</p>
@@ -137,8 +139,8 @@ function ExecutionStyleBanner({ ex }) {
     <div className="rounded-xl bg-accent/8 border border-accent/20 px-3 py-1.5 flex items-start gap-2">
       <Users className="w-3.5 h-3.5 text-accent-ink shrink-0 mt-0.5" />
       <p className="text-[11px] text-ink-2 leading-snug">
-        <strong className="text-accent-ink">{ex.executionBadge || 'Çift Taraf Aynı Anda'}:</strong>{' '}
-        {ex.executionNote || 'İki taraf birlikte çalışır, seti bitirince dinlen.'}
+        <strong className="text-accent-ink">{ex.executionBadge || t('exec.bilateral')}:</strong>{' '}
+        {ex.executionNote || t('exec.bilateralNote')}
       </p>
     </div>
   );
@@ -157,7 +159,7 @@ export default function WorkoutView({
   onSkipRest,
   onFocusChange,
 }) {
-  const activeProgramName = bundle.activeProgramType || bundle.plan?.title || 'Antrenman';
+  const activeProgramName = bundle.activeProgramType || bundle.plan?.title || t('nav.workout');
   // The day's plan comes from the server (coach-adjustable); same shape as the old static programs.
   const programDef = bundle.plan || { title: activeProgramName, subtitle: '', hasWarmup: false, restSecondsDefault: 60, exercises: [] };
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -317,7 +319,7 @@ export default function WorkoutView({
       });
     }
 
-    setSavingStatus('Kaydediliyor...');
+    setSavingStatus(t('metrics.saving'));
     await onSaveWorkout({
       date: bundle.date,
       program_type: activeProgramName,
@@ -328,7 +330,7 @@ export default function WorkoutView({
       exercise_updated_at: { ...exerciseTsRef.current },
       sets: flatSets,
     });
-    setSavingStatus('Kaydedildi ✓');
+    setSavingStatus(t('metrics.savedCheck'));
     setTimeout(() => setSavingStatus(''), 1800);
   };
 
@@ -361,7 +363,7 @@ export default function WorkoutView({
       if (nextCompleted) {
         onStartRestTimer(
           ex.restSec || programDef.restSecondsDefault || 75,
-          `${ex.name} • Set ${idx + 1}`
+          t('workout.restLabel', { name: ex.label || ex.name, n: idx + 1 })
         );
       }
       return next;
@@ -394,7 +396,7 @@ export default function WorkoutView({
       if (!wasCompleted && nowCompleted) {
         onStartRestTimer(
           ex.restSec || programDef.restSecondsDefault || 75,
-          `${ex.name} • Set ${idx + 1} (Sol+Sağ Tamam)`
+          t('workout.restLabelBoth', { name: ex.label || ex.name, n: idx + 1 })
         );
       }
       return next;
@@ -490,8 +492,8 @@ export default function WorkoutView({
             <Square className="w-3 h-3 fill-current" />
             <span className="tabular-nums">
               {holdDisplay?.phase === 'prep'
-                ? `Hazırlan ${holdDisplay.sec}`
-                : `${holdDisplay?.sec ?? seconds}sn`}
+                ? t('workout.getReady', { n: holdDisplay.sec })
+                : t('unit.secShort', { n: holdDisplay?.sec ?? seconds })}
             </span>
           </>
         ) : (
@@ -572,13 +574,13 @@ export default function WorkoutView({
                 type="button"
                 onClick={wakeLock.toggle}
                 aria-pressed={wakeLock.enabled}
-                aria-label={wakeLock.enabled ? 'Ekran açık kalıyor; kapatmak için dokun' : 'Ekranı açık tut'}
+                aria-label={wakeLock.enabled ? t('wake.onAria') : t('wake.offAria')}
                 className={`h-8 px-2.5 rounded-full text-[11px] font-semibold flex items-center gap-1 transition-colors ${
                   wakeLock.enabled ? 'bg-warn/15 text-warn-ink' : 'bg-surface-2 text-muted'
                 }`}
               >
                 <Sun className="w-3.5 h-3.5" />
-                {wakeLock.enabled ? 'Ekran açık' : 'Oto kilit'}
+                {wakeLock.enabled ? t('wake.on') : t('wake.off')}
               </button>
             )}
           </div>
@@ -587,21 +589,21 @@ export default function WorkoutView({
         {programDef.subtitle && <p className="text-sm text-muted mt-1">{programDef.subtitle}</p>}
         {programDef.exercises.length > 0 && (
           <p className="text-sm text-ink-2 mt-2 tabular-nums">
-            {programDef.exercises.length} hareket · {completionStats.total} set · ~{estimateMinutes(programDef)} dk
+            {t('workout.overview', { n: programDef.exercises.length, sets: completionStats.total, min: estimateMinutes(programDef) })}
           </p>
         )}
         {programDef.reason && programDef.source !== 'template' && (
           <p className="mt-3 text-sm text-ink-2 border-l-2 border-accent pl-3">
-            <span className="font-semibold">Koç notu:</span> {programDef.reason}
+            <span className="font-semibold">{t('workout.coachNote')}</span> {programDef.reason}
           </p>
         )}
 
         {completionStats.total > 0 && (
           <div className="mt-4">
             <div className="flex items-baseline justify-between text-sm">
-              <span className="text-muted">İlerleme</span>
+              <span className="text-muted">{t('workout.progress')}</span>
               <span className="font-display text-lg font-bold tabular-nums text-ink">
-                {completionStats.done}/{completionStats.total} set
+                {t('workout.setsDone', { done: completionStats.done, total: completionStats.total })}
               </span>
             </div>
             <div className="mt-1.5 h-2 rounded-full bg-surface-3 overflow-hidden">
@@ -621,14 +623,14 @@ export default function WorkoutView({
           >
             <Play className="w-5 h-5 fill-current" />
             {completionStats.done === 0
-              ? 'Antrenmana başla'
+              ? t('workout.start')
               : completionStats.done === completionStats.total
-                ? 'Özeti gör'
-                : 'Kaldığın yerden devam'}
+                ? t('workout.summary')
+                : t('workout.resume')}
           </button>
         )}
         {programDef.exercises.length === 0 && (
-          <p className="mt-3 text-sm text-ink-2">Bugün dinlenme. Yürüyüş, esneme ve iyi uyku yeter.</p>
+          <p className="mt-3 text-sm text-ink-2">{t('workout.restDay')}</p>
         )}
         {!isPastDay && onPlanAction && (
           <button
@@ -636,14 +638,14 @@ export default function WorkoutView({
             onClick={() => setPickerOpen(true)}
             className="mt-2 w-full h-11 rounded-2xl text-sm font-semibold text-muted flex items-center justify-center gap-1.5 active:bg-surface-2"
           >
-            <Repeat className="w-4 h-4" /> Bugünün antrenmanını değiştir
+            <Repeat className="w-4 h-4" /> {t('workout.changeToday')}
           </button>
         )}
       </section>
 
       {programDef.exercises.length > 0 && (
         <h3 className="px-1 pt-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">
-          Hareketler · dokunup düzenleyebilirsin
+          {t('workout.exercisesHeader')}
         </h3>
       )}
 
@@ -667,10 +669,10 @@ export default function WorkoutView({
               </div>
               <div className="min-w-0">
                 <div className="text-sm font-bold text-ink truncate">
-                  Ortak Isınma & Duruş Açma (8 dk)
+                  {t('warmup.title')}
                 </div>
                 <div className="text-xs text-muted">
-                  4 postür hareketi • {warmupOpen ? 'Gizle' : 'GIF ve kuralları gör'}
+                  {t('warmup.moves', { n: 4 })} • {warmupOpen ? t('warmup.hide') : t('warmup.show')}
                 </div>
               </div>
               <ChevronDown
@@ -690,14 +692,14 @@ export default function WorkoutView({
               }`}
             >
               <Check className="w-4 h-4" />
-              {warmupCompleted ? 'Yapıldı' : 'Tamamla'}
+              {warmupCompleted ? t('warmup.done') : t('warmup.complete')}
             </button>
           </div>
 
           <div className="accordion-wrap" data-open={warmupOpen ? 'true' : 'false'}>
             <div className="accordion-inner">
               <div className="border-t border-line p-3 space-y-2.5 bg-bg/40">
-              {WARMUP_EXERCISES.map((w) => {
+              {localizedWarmups(getLang()).map((w) => {
                 const isUni = w.executionType === 'unilateral';
                 const leftDone = Boolean(warmupCheckedItems[`${w.slug}:L`]);
                 const rightDone = Boolean(warmupCheckedItems[`${w.slug}:R`]);
@@ -739,11 +741,11 @@ export default function WorkoutView({
                               rel="noopener noreferrer"
                               className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-danger/15 hover:bg-danger/25 border border-danger/30 text-[10px] font-bold text-danger-ink"
                             >
-                              <Youtube className="w-3 h-3" /> Video
+                              <Youtube className="w-3 h-3" /> {t('workout.video')}
                             </a>
                           )}
                         </div>
-                        <div className="text-xs font-bold text-ink mt-1">{w.name}</div>
+                        <div className="text-xs font-bold text-ink mt-1">{w.label || w.name}</div>
                         <div className="text-[11px] text-accent-ink font-semibold">
                           {w.prescription}
                         </div>
@@ -770,7 +772,7 @@ export default function WorkoutView({
                     {isUni && (
                       <div className="grid grid-cols-2 gap-2 pt-1">
                         <div className="flex gap-1">
-                          {renderHoldButton(`wu-${w.slug}-L`, 30, '30sn', () =>
+                          {renderHoldButton(`wu-${w.slug}-L`, 30, t('unit.secShort', { n: 30 }), () =>
                             toggleWarmupSubItem(`${w.slug}:L`, true)
                           )}
                           <button
@@ -783,12 +785,12 @@ export default function WorkoutView({
                             }`}
                           >
                             <Check className="w-3.5 h-3.5" />
-                            Sol
+                            {t('side.left')}
                           </button>
                         </div>
 
                         <div className="flex gap-1">
-                          {renderHoldButton(`wu-${w.slug}-R`, 30, '30sn', () =>
+                          {renderHoldButton(`wu-${w.slug}-R`, 30, t('unit.secShort', { n: 30 }), () =>
                             toggleWarmupSubItem(`${w.slug}:R`, true)
                           )}
                           <button
@@ -801,7 +803,7 @@ export default function WorkoutView({
                             }`}
                           >
                             <Check className="w-3.5 h-3.5" />
-                            Sağ
+                            {t('side.right')}
                           </button>
                         </div>
                       </div>
@@ -819,10 +821,11 @@ export default function WorkoutView({
       {programDef.exercises.length === 0 && (
         <div className="rounded-2xl bg-surface/90 border border-line p-6 text-center space-y-2">
           <Sparkles className="w-8 h-8 text-accent-ink mx-auto" />
-          <h3 className="text-base font-bold text-ink">Bugün Tam Dinlenme & Tartı Günü</h3>
+          <h3 className="text-base font-bold text-ink">{t('workout.restWeighTitle')}</h3>
           <p className="text-xs text-muted max-w-sm mx-auto leading-relaxed">
-            Sabah aç karnına kilonu ve bel çevreni ölçüp <strong>Metrikler</strong> sekmesine kaydet.
-            Yan profil postür fotoğrafını çekip ilk haftayla karşılaştırabilirsin!
+            {t('workout.restWeighBefore')}
+            <strong>{t('workout.restWeighTab')}</strong>
+            {t('workout.restWeighAfter')}
           </p>
         </div>
       )}
@@ -839,7 +842,7 @@ export default function WorkoutView({
         const hasCustomMedia = Boolean(bundle.customMedia?.[ex.slug]);
         const isUnilateral = ex.executionType === 'unilateral';
         const isShortHold = ex.mode === 'duration_sec' && (ex.defaultDurationSec || 0) <= 300;
-        const [leftLabel, rightLabel] = ex.sideLabels || ['Sol', 'Sağ'];
+        const [leftLabel, rightLabel] = ex.sideLabels || [t('side.left'), t('side.right')];
 
         return (
           <div
@@ -862,7 +865,7 @@ export default function WorkoutView({
                 className="w-14 h-14 rounded-xl object-contain bg-white shrink-0"
               />
               <span className="flex-1 min-w-0">
-                <span className="block text-[15px] font-semibold text-ink leading-snug truncate">{ex.name}</span>
+                <span className="block text-[15px] font-semibold text-ink leading-snug truncate">{ex.label || ex.name}</span>
                 <span className="block text-sm text-muted truncate">{ex.targetText}</span>
               </span>
               <span
@@ -894,15 +897,15 @@ export default function WorkoutView({
                     rel="noopener noreferrer"
                     className="h-8 px-3 rounded-full bg-surface-2 font-semibold text-ink-2 flex items-center gap-1"
                   >
-                    <Youtube className="w-3.5 h-3.5" /> Video
+                    <Youtube className="w-3.5 h-3.5" /> {t('workout.video')}
                   </a>
                 )}
                 {hasCustomMedia && (
                   <button
                     type="button"
                     onClick={() => handleResetMedia(ex.slug)}
-                    title="Varsayılan GIF'e dön"
-                    aria-label="Varsayılan GIF'e dön"
+                    title={t('media.reset')}
+                    aria-label={t('media.reset')}
                     className="h-8 w-8 rounded-full bg-surface-2 text-muted flex items-center justify-center"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
@@ -911,8 +914,8 @@ export default function WorkoutView({
                 <button
                   type="button"
                   onClick={() => handleUploadClick(ex.slug)}
-                  title="Özel GIF/Görsel yükle"
-                  aria-label="Özel GIF veya görsel yükle"
+                  title={t('media.uploadTitle')}
+                  aria-label={t('media.uploadAria')}
                   className="h-8 w-8 rounded-full bg-surface-2 text-muted flex items-center justify-center"
                 >
                   <ImagePlus className="w-3.5 h-3.5" />
@@ -936,11 +939,11 @@ export default function WorkoutView({
                       <div className="flex items-center gap-1.5 text-warn-ink">
                         <History className="w-3.5 h-3.5 text-warn-ink shrink-0" />
                         <span>
-                          <strong>Önceki ({prev.date.slice(5)}):</strong> {prevText}
+                          <strong>{t('workout.previous', { d: prev.date.slice(5) })}</strong> {prevText}
                         </span>
                       </div>
                     ) : (
-                      <span className="text-warn-ink/90 font-medium">İlk kayıt günü</span>
+                      <span className="text-warn-ink/90 font-medium">{t('workout.firstLog')}</span>
                     )}
                     {ex.nextGoal && (
                       <span className="text-[11px] font-bold text-accent-ink">{ex.nextGoal}</span>
@@ -951,8 +954,7 @@ export default function WorkoutView({
                     <div className="flex items-center gap-1.5 text-[11px] font-semibold text-accent-ink pt-0.5">
                       <TrendingUp className="w-3.5 h-3.5 text-accent-ink shrink-0" />
                       <span>
-                        Geçen sefer üst tekrar hedefine ulaştın! Salonda uygun bir üst ağırlık varsa
-                        deneyebilirsin.
+                        {t('workout.levelUp')}
                       </span>
                     </div>
                   )}
@@ -989,7 +991,7 @@ export default function WorkoutView({
                               type="number"
                               inputMode="decimal"
                               step="0.5"
-                              aria-label={`${ex.name} Set ${idx + 1} Ağırlık kg`}
+                              aria-label={t('workout.ariaWeight', { name: ex.label || ex.name, n: idx + 1 })}
                               value={row.weight_kg}
                               onChange={(e) =>
                                 updateSetField(ex.name, idx, 'weight_kg', e.target.value)
@@ -1003,7 +1005,7 @@ export default function WorkoutView({
                             <input
                               type="number"
                               inputMode="numeric"
-                              aria-label={`${ex.name} Set ${idx + 1} Tekrar`}
+                              aria-label={t('workout.ariaReps', { name: ex.label || ex.name, n: idx + 1 })}
                               value={row.reps}
                               onChange={(e) =>
                                 updateSetField(ex.name, idx, 'reps', e.target.value)
@@ -1012,10 +1014,10 @@ export default function WorkoutView({
                             />
                             <span className="text-[11px] text-muted font-medium ml-1">
                               {isUnilateral
-                                ? '/taraf'
+                                ? t('unit.perSide')
                                 : ex.executionType === 'alternating'
-                                ? 'tur'
-                                : 'tkr'}
+                                ? t('unit.rounds')
+                                : t('unit.repsShort')}
                             </span>
                           </div>
                         </>
@@ -1026,7 +1028,7 @@ export default function WorkoutView({
                           <input
                             type="number"
                             inputMode="numeric"
-                            aria-label={`${ex.name} Set ${idx + 1} Tekrar`}
+                            aria-label={t('workout.ariaReps', { name: ex.label || ex.name, n: idx + 1 })}
                             value={row.reps}
                             onChange={(e) =>
                               updateSetField(ex.name, idx, 'reps', e.target.value)
@@ -1035,8 +1037,8 @@ export default function WorkoutView({
                           />
                           <span className="text-xs text-muted font-medium ml-1">
                             {ex.executionType === 'alternating'
-                              ? 'tur (sağ+sol)'
-                              : 'tekrar'}
+                              ? t('unit.roundsBoth')
+                              : t('unit.repsWord')}
                           </span>
                         </div>
                       )}
@@ -1046,7 +1048,7 @@ export default function WorkoutView({
                           <input
                             type="number"
                             inputMode="numeric"
-                            aria-label={`${ex.name} Set ${idx + 1} Süre saniye`}
+                            aria-label={t('workout.ariaDuration', { name: ex.label || ex.name, n: idx + 1 })}
                             value={row.duration_sec}
                             onChange={(e) =>
                               updateSetField(ex.name, idx, 'duration_sec', e.target.value)
@@ -1054,7 +1056,7 @@ export default function WorkoutView({
                             className="w-full bg-transparent text-center text-sm font-bold text-ink focus:outline-none tabular-nums"
                           />
                           <span className="text-xs text-muted font-medium ml-1">
-                            {isUnilateral ? 'sn/taraf' : 'sn'}
+                            {isUnilateral ? t('unit.secPerSide') : t('unit.sec')}
                           </span>
                         </div>
                       )}
@@ -1063,7 +1065,7 @@ export default function WorkoutView({
                         renderHoldButton(
                           `${ex.slug}-${idx}`,
                           row.duration_sec,
-                          'Başlat',
+                          t('workout.startHold'),
                           () => toggleSetCompleted(ex, idx, true)
                         )}
 
@@ -1071,7 +1073,7 @@ export default function WorkoutView({
                         <button
                           type="button"
                           onClick={() => toggleSetCompleted(ex, idx)}
-                          aria-label={`${ex.name} Set ${idx + 1} tamamla`}
+                          aria-label={t('workout.ariaComplete', { name: ex.label || ex.name, n: idx + 1 })}
                           className={`w-12 h-11 rounded-xl flex items-center justify-center shrink-0 font-bold transition-all active:scale-95 ${
                             row.completed
                               ? 'bg-accent text-on-accent'
@@ -1143,7 +1145,7 @@ export default function WorkoutView({
                   onClick={() => addSetRow(ex)}
                   className="text-xs font-semibold text-accent-ink hover:text-accent-ink flex items-center gap-1 px-2 py-1.5 rounded-lg"
                 >
-                  <Plus className="w-3.5 h-3.5" /> Set Ekle
+                  <Plus className="w-3.5 h-3.5" /> {t('workout.addSet')}
                 </button>
                 {rows.length > 1 && (
                   <button
@@ -1151,7 +1153,7 @@ export default function WorkoutView({
                     onClick={() => removeLastSetRow(ex)}
                     className="text-xs text-faint hover:text-danger-ink flex items-center gap-1 px-2 py-1.5 rounded-lg"
                   >
-                    <Trash2 className="w-3.5 h-3.5" /> Son Seti Sil
+                    <Trash2 className="w-3.5 h-3.5" /> {t('workout.removeSet')}
                   </button>
                 )}
               </div>
@@ -1166,14 +1168,14 @@ export default function WorkoutView({
       <div className="rounded-2xl bg-surface/90 border border-line p-4 space-y-2.5">
         <div className="flex items-center justify-between">
           <label htmlFor="session-notes" className="text-sm font-bold text-ink">
-            Antrenman & Postür Notu (Koç İçin)
+            {t('workout.notesTitle')}
           </label>
           <button
             type="button"
             onClick={() => persistSnapshot(setsByExercise, warmupCompleted, notes)}
             className="px-3 py-1.5 rounded-xl bg-accent/20 text-accent-ink text-xs font-bold hover:bg-accent/30 active:scale-95"
           >
-            Notu Kaydet
+            {t('workout.saveNote')}
           </button>
         </div>
         <textarea
@@ -1185,7 +1187,7 @@ export default function WorkoutView({
             setNotes(e.target.value);
           }}
           onBlur={() => persistSnapshot(setsByExercise, warmupCompleted, notes)}
-          placeholder="Örn: Sağ kalçada esneme rahatladı, Hip Thrust 20kg temiz çıktı, bel ağrısı yok..."
+          placeholder={t('workout.notesPlaceholder')}
           className="w-full rounded-xl bg-bg border border-line p-3 text-sm text-ink placeholder:text-faint focus:outline-none focus:border-accent"
         />
       </div>

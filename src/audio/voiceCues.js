@@ -1,6 +1,6 @@
 // Spoken countdown + gong cues for gym timers.
 // The phone is usually out of sight, so every cue must be audible through headphones:
-// numbers are spoken with the Web Speech API (Turkish voice), the finish is a synthesized gong.
+// numbers are spoken with the Web Speech API (Turkish or English voice), the finish is a synthesized gong.
 //
 // iOS rules this module works around:
 //  - AudioContext and speechSynthesis only start from inside a user gesture, so call
@@ -8,10 +8,13 @@
 //  - navigator.audioSession (Safari 17+) is set to 'transient' so cues duck the user's
 //    music briefly instead of stopping it.
 
+import { PHRASES } from './phrases.js';
+
 const STORAGE_KEY = 'zek-voice-cues';
 
 let ctx = null;
-let trVoice = null;
+let voiceLang = 'tr';
+const voiceFor = { tr: null, en: null };
 let voicesLoaded = false;
 let primed = false;
 
@@ -21,10 +24,12 @@ function loadVoice() {
     const voices = window.speechSynthesis.getVoices();
     if (!voices.length) return;
     voicesLoaded = true;
-    trVoice =
-      voices.find((v) => v.lang === 'tr-TR' && v.localService) ||
-      voices.find((v) => v.lang?.toLowerCase().startsWith('tr')) ||
-      null;
+    for (const [lang, tag] of [['tr', 'tr-TR'], ['en', 'en-US']]) {
+      voiceFor[lang] =
+        voices.find((v) => v.lang === tag && v.localService) ||
+        voices.find((v) => v.lang?.toLowerCase().startsWith(lang)) ||
+        null;
+    }
   };
   pick();
   if (!voicesLoaded) {
@@ -32,6 +37,21 @@ function loadVoice() {
   }
 }
 loadVoice();
+
+/** Language of the spoken cues: 'tr' (default) or 'en'. Set by the app with the UI language. */
+export function setVoiceLang(lang) {
+  voiceLang = Object.hasOwn(PHRASES, lang) ? lang : 'tr';
+}
+
+export function getVoiceLang() {
+  return voiceLang;
+}
+
+/** A cue line in the current voice language. */
+export function phrase(id, vars = {}) {
+  const p = PHRASES[voiceLang][id] ?? PHRASES.tr[id];
+  return typeof p === 'function' ? p(vars) : p;
+}
 
 // Cue modes:
 //  'voice' - spoken Turkish (Web Speech). On iOS speech pauses the user's music app
@@ -155,6 +175,9 @@ export function toneFor(text) {
   if (t.startsWith('başla')) return 'go';
   if (t.startsWith('hazırlan') || t.startsWith('on saniye')) return 'double';
   if (t.startsWith('dinlen')) return 'down';
+  if (t.startsWith('go') || t.startsWith('start')) return 'go';
+  if (t.startsWith('get ready') || t.startsWith('ten seconds')) return 'double';
+  if (t.startsWith('rest')) return 'down';
   return 'up';
 }
 
@@ -196,8 +219,8 @@ export function say(text, { fallbackFreq = 880 } = {}) {
   try {
     synth.cancel(); // never let a late number pile up behind the next one
     const u = new SpeechSynthesisUtterance(String(text));
-    u.lang = 'tr-TR';
-    if (trVoice) u.voice = trVoice;
+    u.lang = voiceLang === 'en' ? 'en-US' : 'tr-TR';
+    if (voiceFor[voiceLang]) u.voice = voiceFor[voiceLang];
     u.rate = 1.15;
     u.volume = 1;
     synth.speak(u);
@@ -262,15 +285,15 @@ export function playGong() {
  * phase: 'prep' (before the exercise starts) | 'go' (counting down an exercise) | 'rest' (between sets)
  * Returns null, { say: '3' }, { say: 'Başla' } or { gong: true }.
  */
-export function cueForSecond(phase, secLeft, { prepTotalSec = 0, prepSay = 'Hazırlan' } = {}) {
+export function cueForSecond(phase, secLeft, { prepTotalSec = 0, prepSay } = {}) {
   if (phase === 'prep') {
-    if (secLeft === prepTotalSec && prepTotalSec > 3) return { say: prepSay || 'Hazırlan' };
+    if (secLeft === prepTotalSec && prepTotalSec > 3) return { say: prepSay || phrase('getReady') };
     if (secLeft >= 1 && secLeft <= 3) return { say: String(secLeft) };
     return null;
   }
-  if (phase === 'start') return { say: 'Başla' };
+  if (phase === 'start') return { say: phrase('start') };
   // rest: a heads-up at 10 s so there is time to pick the weight back up
-  if (phase === 'rest' && secLeft === 10) return { say: 'On saniye' };
+  if (phase === 'rest' && secLeft === 10) return { say: phrase('tenSeconds') };
   if (secLeft >= 1 && secLeft <= 5) return { say: String(secLeft) };
   if (secLeft === 0) return { gong: true };
   return null;
@@ -290,26 +313,18 @@ export function createCueTracker() {
   };
 }
 
-const TR_NUM = ['sıfır', 'bir', 'iki', 'üç', 'dört', 'beş', 'altı', 'yedi', 'sekiz', 'dokuz', 'on'];
-
-/** "Set üç" style label; numbers above ten stay digits (TTS reads them fine). */
-function setWord(n) {
-  return TR_NUM[n] || String(n);
-}
-
 /** Spoken line for "what comes next" after a rest or when an exercise starts. Pure for tests. */
 export function nextUpPhrase({ exerciseName, setNumber, totalSets, newExercise = false, side = null }) {
   if (newExercise) {
-    return `Sıradaki hareket: ${exerciseName}. ${setWord(totalSets)} set.`;
+    return phrase('nextExercise', { name: exerciseName, sets: totalSets });
   }
-  const sidePart = side === 'left' ? ', sol taraf' : side === 'right' ? ', sağ taraf' : '';
-  return setNumber === totalSets ? `Son set${sidePart}.` : `Set ${setWord(setNumber)}${sidePart}.`;
+  return setNumber === totalSets ? phrase('lastSet', { side }) : phrase('setN', { n: setNumber, side });
 }
 
 /** Spoken line when a rest starts. */
 export function restStartPhrase(seconds) {
-  if (seconds >= 60 && seconds % 60 === 0) return `Dinlen. ${setWord(seconds / 60)} dakika.`;
-  return `Dinlen. ${seconds} saniye.`;
+  if (seconds >= 60 && seconds % 60 === 0) return phrase('restMin', { n: seconds / 60 });
+  return phrase('restSec', { n: seconds });
 }
 
 /** Short vibration where the platform allows it (Android; iOS ignores it). */

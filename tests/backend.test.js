@@ -134,6 +134,12 @@ test('saves workout sets, nutrition logs, daily metrics and generates exact [FIT
     });
 
     // 4. Fetch Gemini Coach Export
+    // the owner's install is Turkish (a fresh one follows the profile language)
+    await fetch(`${ctx.baseUrl}/api/settings/language`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ language: 'tr' }),
+    });
     const exportRes = await fetch(`${ctx.baseUrl}/api/export/coach?date=${date}&range=day`);
     assert.equal(exportRes.status, 200);
     const exportData = await exportRes.json();

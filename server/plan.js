@@ -3,6 +3,8 @@
 // See docs/superpowers/specs/2026-11-30-adaptive-training-plan-design.md
 import { PROGRAMS, WARMUP_EXERCISES, WEEKLY_SCHEDULE } from '../shared/programData.js';
 import { ALL_EQUIPMENT, EXERCISE_META, HOME_EXERCISES } from '../shared/exerciseCatalog.js';
+import { getLanguage } from './language.js';
+import { st } from './i18n.js';
 
 // Fields that describe HOW MUCH / HOW on a given day (vary per plan item);
 // everything else about an exercise lives once in the catalog.
@@ -780,13 +782,14 @@ export function setTrainingContext(
       items: next,
     });
   }
-  const label = { gym: 'Salon', home: 'Ev', travel: 'Seyahat' }[location] || location;
+  const lang = getLanguage(db);
+  const label = ['gym', 'home', 'travel'].includes(location) ? st(lang, `location.${location}`) : location;
   const result = applyPlanChange(db, {
     actor,
     model,
     opId,
     today,
-    summary: `${label}: ${dayPlans.length} gün ekipmana göre düzenlendi`,
+    summary: st(lang, 'context.summary', { label, n: dayPlans.length }),
     reason: note,
     dayPlans,
     contexts: [{ start_date, end_date, location, equipment: eq, note }],

@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { DbManager } from '../server/db.js';
+import { setLanguage } from '../server/language.js';
 import {
   setCoachTestHooks,
   runPlannerTurn,
@@ -19,6 +20,7 @@ async function freshDb() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'zek-planner-'));
   const db = new DbManager(path.join(dir, 't.sqlite'));
   await db.init();
+  setLanguage(db.db, 'tr'); // these tests pin the owner's Turkish behaviour
   return db;
 }
 

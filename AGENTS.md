@@ -18,6 +18,7 @@ Work through these in order. Ask the person before anything that costs money, cr
    - If the person declines, the app still works. They can add their own GIFs at the same paths or upload one per exercise in the app.
 3. **Personal profile.**
    - Ask the person for these values:
+     - which language the app should start in: English (`"en"`, the default) or Turkish (`"tr"`); it can be switched later with the EN/TR button in the header;
      - height, starting weight and goal;
      - daily calorie, protein, water and step targets;
      - diet rules, foods to avoid, and a few go-to meals;
@@ -37,7 +38,7 @@ Work through these in order. Ask the person before anything that costs money, cr
 
 ## Rules for changes
 
-- **Language.** The UI and the AI-coach prompts are Turkish. Code, comments, docs and commit messages are English.
+- **Language.** The UI is English and Turkish: every visible string lives in `src/i18n/en.js` and `src/i18n/tr.js` (a test keeps their keys in sync), built-in exercise text in `shared/i18n/exercises.en.js`, server text in `server/i18n.js`. The AI-coach prompts stay Turkish; in English mode one line asks the coach to answer in English. Code, comments, docs and commit messages are English.
 - **Secrets.** No secrets anywhere in the repo. The app password and the profile live in Secret Manager. Vertex AI uses the Cloud Run service account, so there are no API keys.
 - **Verification.** Run `npm test` and `npm run build` before you say a change is done.
 - **Production data.** The production database is a single SQLite file mirrored to GCS. Download a copy first and never test against it directly.

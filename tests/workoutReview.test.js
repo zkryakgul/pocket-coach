@@ -95,3 +95,28 @@ test('patchExerciseTargets updates future day plans and undo restores templates'
   undoPlanChange(dbm.db, r.changeId, { today: TODAY });
   assert.equal(weightOf(dbm, '2026-12-08', 'wide-grip-lat-pulldown'), 30);
 });
+
+test('the review message follows the app language', async () => {
+  const { setLanguage } = await import('../server/language.js');
+  for (const [lang, head, name] of [['tr', '🏋️ **Antrenman sonrası ayar**', 'Tek Kol Dambıl Row'], ['en', '🏋️ **Post-workout adjustment**', 'Single-Arm Dumbbell Row']]) {
+    const dbm = await freshDb();
+    setLanguage(dbm.db, lang);
+    logSession(dbm, TODAY, 'Full Body B', [['Tek Kol Dambıl Row', 1, 5, 12]]);
+    await runWorkoutReview({ dbManager: dbm, date: TODAY, today: TODAY });
+    const last = dbm.db.prepare('SELECT content FROM coach_messages ORDER BY id DESC LIMIT 1').get();
+    assert.ok(last.content.startsWith(head), last.content);
+    assert.match(last.content, new RegExp(`${name}: 10 → 5 kg`));
+  }
+});
+
+test('the export uses the app language', async () => {
+  const { setLanguage } = await import('../server/language.js');
+  const { formatSingleDayBlock } = await import('../server/exportFormatter.js');
+  const dbm = await freshDb();
+  assert.match(formatSingleDayBlock(dbm, TODAY, true), /# BESLENME/);
+  setLanguage(dbm.db, 'en');
+  const en = formatSingleDayBlock(dbm, TODAY, true, 'en');
+  assert.match(en, /# NUTRITION/);
+  assert.match(en, /# WORKOUT/);
+  assert.doesNotMatch(en, /Tarih|Kilo|Öğünler/);
+});

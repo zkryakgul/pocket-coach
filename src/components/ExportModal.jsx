@@ -10,6 +10,7 @@ import {
   Upload,
   X,
 } from 'lucide-react';
+import { t } from '../i18n/core.js';
 
 export default function ExportModal({ isOpen, onClose, currentDate, onRestored }) {
   const dialogRef = useRef(null);
@@ -121,7 +122,7 @@ export default function ExportModal({ isOpen, onClose, currentDate, onRestored }
     e.target.value = '';
     if (!file) return;
 
-    setRestoreStatus('Yedek doğrulanıyor ve yükleniyor...');
+    setRestoreStatus(t('export.restoring'));
     const res = await fetch('/api/backup/restore', {
       method: 'POST',
       headers: { 'Content-Type': 'application/octet-stream' },
@@ -129,11 +130,11 @@ export default function ExportModal({ isOpen, onClose, currentDate, onRestored }
     });
     const data = await res.json();
     if (!res.ok) {
-      setRestoreStatus(`Hata: ${data.error || 'Yedek yüklenemedi'}`);
+      setRestoreStatus(t('export.restoreError', { msg: data.error || t('export.restoreFailed') }));
       return;
     }
     setDbStats(data.stats);
-    setRestoreStatus('SQLite veritabanı başarıyla geri yüklendi! ✓');
+    setRestoreStatus(t('export.restored'));
     onRestored();
   };
 
@@ -147,12 +148,12 @@ export default function ExportModal({ isOpen, onClose, currentDate, onRestored }
       {/* Header */}
       <div className="p-4 border-b border-line flex items-center justify-between">
         <h1 id="export-dialog-title" className="text-base font-extrabold text-ink">
-          Export & SQLite Yedekleme
+          {t('export.title')}
         </h1>
         <button
           type="button"
           onClick={() => dialogRef.current?.close()}
-          aria-label="Kapat"
+          aria-label={t('common.close')}
           className="p-2 rounded-xl bg-surface-2 text-ink-2 hover:text-ink"
         >
           <X className="w-4 h-4" />
@@ -171,7 +172,7 @@ export default function ExportModal({ isOpen, onClose, currentDate, onRestored }
           }`}
         >
           <Sparkles className="w-4 h-4" />
-          1. Gemini Web Formatı
+          {t('export.tabText')}
         </button>
         <button
           type="button"
@@ -183,7 +184,7 @@ export default function ExportModal({ isOpen, onClose, currentDate, onRestored }
           }`}
         >
           <Database className="w-4 h-4" />
-          2. SQLite DB Backup
+          {t('export.tabDb')}
         </button>
       </div>
 
@@ -192,7 +193,7 @@ export default function ExportModal({ isOpen, onClose, currentDate, onRestored }
         {mode === 'gemini' ? (
           <>
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs text-muted">Veri Aralığı:</span>
+              <span className="text-xs text-muted">{t('export.range')}</span>
               <div className="flex gap-1.5 bg-bg p-1 rounded-xl border border-line">
                 <button
                   type="button"
@@ -203,7 +204,7 @@ export default function ExportModal({ isOpen, onClose, currentDate, onRestored }
                       : 'text-muted hover:text-ink'
                   }`}
                 >
-                  Seçili Gün ({currentDate.slice(5)})
+                  {t('export.selectedDay', { d: currentDate.slice(5) })}
                 </button>
                 <button
                   type="button"
@@ -214,13 +215,13 @@ export default function ExportModal({ isOpen, onClose, currentDate, onRestored }
                       : 'text-muted hover:text-ink'
                   }`}
                 >
-                  Son 7 Gün
+                  {t('export.last7')}
                 </button>
               </div>
             </div>
 
             <pre className="rounded-2xl bg-bg border border-line p-3.5 text-[11px] leading-relaxed font-mono text-accent-ink overflow-x-auto max-h-64 whitespace-pre-wrap">
-              {loading ? 'Hazırlanıyor...' : markdown}
+              {loading ? t('export.preparing') : markdown}
             </pre>
 
             <div className="grid grid-cols-1 gap-2.5">
@@ -230,7 +231,7 @@ export default function ExportModal({ isOpen, onClose, currentDate, onRestored }
                 className="w-full py-3.5 rounded-2xl bg-accent hover:bg-accent text-on-accent font-extrabold text-sm flex items-center justify-center gap-2 active:scale-98"
               >
                 {copied ? <Check className="w-5 h-5" /> : <Copy className="w-5 h-5" />}
-                {copied ? 'Panoya Kopyalandı! Gemini Web’e Yapıştır' : 'Koç İçin Panoya Kopyala'}
+                {copied ? t('export.copied') : t('export.copy')}
               </button>
 
               <div className="grid grid-cols-2 gap-2">
@@ -240,7 +241,7 @@ export default function ExportModal({ isOpen, onClose, currentDate, onRestored }
                   className="py-2.5 rounded-xl bg-surface-2 hover:bg-surface-3 text-xs font-bold text-ink-2 flex items-center justify-center gap-1.5"
                 >
                   <Share2 className="w-4 h-4 text-accent-ink" />
-                  Mobilde Paylaş
+                  {t('export.share')}
                 </button>
                 <button
                   type="button"
@@ -248,7 +249,7 @@ export default function ExportModal({ isOpen, onClose, currentDate, onRestored }
                   className="py-2.5 rounded-xl bg-surface-2 hover:bg-surface-3 text-xs font-bold text-ink-2 flex items-center justify-center gap-1.5"
                 >
                   <FileText className="w-4 h-4 text-info-ink" />
-                  .txt Olarak İndir
+                  {t('export.download')}
                 </button>
               </div>
             </div>
@@ -257,28 +258,28 @@ export default function ExportModal({ isOpen, onClose, currentDate, onRestored }
           <div className="space-y-4">
             <div className="rounded-2xl bg-bg border border-line p-4 space-y-2">
               <div className="text-xs font-bold text-info-ink uppercase tracking-wider">
-                Canlı SQLite Veritabanı Durumu
+                {t('export.dbStatus')}
               </div>
               {dbStats ? (
                 <div className="grid grid-cols-2 gap-2 text-xs text-ink-2 pt-1">
                   <div className="bg-surface rounded-xl p-2.5 border border-line">
-                    Antrenman: <strong className="text-ink">{dbStats.sessions}</strong>
+                    {t('export.statSessions')} <strong className="text-ink">{dbStats.sessions}</strong>
                   </div>
                   <div className="bg-surface rounded-xl p-2.5 border border-line">
-                    Kayıtlı Set: <strong className="text-ink">{dbStats.sets}</strong>
+                    {t('export.statSets')} <strong className="text-ink">{dbStats.sets}</strong>
                   </div>
                   <div className="bg-surface rounded-xl p-2.5 border border-line">
-                    Öğün Kaydı: <strong className="text-ink">{dbStats.meals}</strong>
+                    {t('export.statMeals')} <strong className="text-ink">{dbStats.meals}</strong>
                   </div>
                   <div className="bg-surface rounded-xl p-2.5 border border-line">
-                    Boyut:{' '}
+                    {t('export.statSize')}{' '}
                     <strong className="text-ink">
                       {Math.max(1, Math.round((dbStats.fileSizeBytes || 0) / 1024))} KB
                     </strong>
                   </div>
                 </div>
               ) : (
-                <div className="text-xs text-faint">Yükleniyor...</div>
+                <div className="text-xs text-faint">{t('app.loading')}</div>
               )}
             </div>
 
@@ -289,7 +290,7 @@ export default function ExportModal({ isOpen, onClose, currentDate, onRestored }
               className="w-full py-3.5 rounded-2xl bg-info hover:bg-info text-on-accent font-extrabold text-sm flex items-center justify-center gap-2 active:scale-98"
             >
               <Download className="w-5 h-5" />
-              Local SQLite DB İndir (.sqlite Backup)
+              {t('export.dbDownload')}
             </a>
 
             {/* Restore SQLite Backup */}
@@ -307,7 +308,7 @@ export default function ExportModal({ isOpen, onClose, currentDate, onRestored }
                 className="w-full py-3 rounded-2xl bg-surface-2 hover:bg-surface-3 text-ink-2 font-bold text-xs flex items-center justify-center gap-2 border border-line-strong"
               >
                 <Upload className="w-4 h-4 text-warn-ink" />
-                Yedekten SQLite DB Geri Yükle (.sqlite Seç)
+                {t('export.dbRestore')}
               </button>
               {restoreStatus && (
                 <p className="text-xs text-center font-semibold text-accent-ink">
@@ -315,8 +316,9 @@ export default function ExportModal({ isOpen, onClose, currentDate, onRestored }
                 </p>
               )}
               <p className="text-[11px] text-muted leading-relaxed text-center">
-                İndirilen <code>.sqlite</code> dosyası tüm antrenman, makro, kilo ve yüklediğin özel
-                GIF verilerini tek dosyada içerir.
+                {t('export.dbNoteBefore')}
+                <code>.sqlite</code>
+                {t('export.dbNoteAfter')}
               </p>
             </div>
           </div>

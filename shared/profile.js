@@ -14,6 +14,8 @@ export const DEFAULT_MEAL_PRESETS = [
 ];
 
 export const DEFAULT_PROFILE = {
+  // Interface language until it is switched in the app: 'tr' or 'en'.
+  language: 'en',
   heightCm: 175,
   baselineWeightKg: 80,
   weeklyLossTargetKg: [0.4, 0.6],

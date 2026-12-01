@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bot,
   Check,
@@ -22,10 +22,13 @@ import WorkoutView from './components/WorkoutView.jsx';
 import RestTimerBar from './components/RestTimerBar.jsx';
 import ExportModal from './components/ExportModal.jsx';
 import PinLockScreen from './components/PinLockScreen.jsx';
-import { unlockAudio } from './audio/voiceCues.js';
+import { setVoiceLang, unlockAudio } from './audio/voiceCues.js';
 import { useVisualViewport } from './hooks/useVisualViewport.js';
 import { useTheme } from './hooks/useTheme.js';
 import { isWorkoutComplete } from './workout/flow.js';
+import { LangProvider } from './i18n/index.jsx';
+import { localizeBundle } from '../shared/i18n/localize.js';
+import { CACHE_KEY, PENDING_KEY, fmtDate, getLang, initialLang, makeLangValue, setActiveLang, t } from './i18n/core.js';
 
 const CoachView = lazy(() => import('./components/CoachView.jsx'));
 const NutritionView = lazy(() => import('./components/NutritionView.jsx'));
@@ -33,18 +36,18 @@ const MetricsView = lazy(() => import('./components/MetricsView.jsx'));
 
 const TAB_ORDER = ['workout', 'coach', 'nutrition', 'metrics'];
 const NAV_ITEMS = [
-  { id: 'workout', label: 'Antrenman', Icon: Dumbbell },
-  { id: 'coach', label: 'Koç', Icon: Bot },
-  { id: 'nutrition', label: 'Beslenme', Icon: Utensils },
-  { id: 'metrics', label: 'Gelişim', Icon: LineChart },
+  { id: 'workout', labelKey: 'nav.workout', Icon: Dumbbell },
+  { id: 'coach', labelKey: 'nav.coach', Icon: Bot },
+  { id: 'nutrition', labelKey: 'nav.nutrition', Icon: Utensils },
+  { id: 'metrics', labelKey: 'nav.metrics', Icon: LineChart },
 ];
-const THEME_LABEL = { system: 'sistem', light: 'açık', dark: 'koyu' };
 const TR_MONTHS = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
 const TR_DAYS = ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'];
 
 function formatHeaderDate(iso) {
   const [y, m, d] = iso.split('-').map(Number);
   const wd = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+  if (getLang() !== 'tr') return fmtDate(Date.UTC(y, m - 1, d), { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
   return `${TR_DAYS[wd]} ${d} ${TR_MONTHS[m - 1]}`;
 }
 const OFFLINE_QUEUE_KEY = 'zek_offline_queue_v1';
@@ -121,9 +124,63 @@ function shiftIsoDate(dateStr, delta) {
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
+function safeStorageGet(key) {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+function safeStorageSet(key, value) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // private mode
+  }
+}
+function safeStorageRemove(key) {
+  try {
+    localStorage.removeItem(key);
+  } catch {
+    // private mode
+  }
+}
+
 export default function App() {
   const [authState, setAuthState] = useState({ checked: false, locked: false });
   const theme = useTheme();
+  // Interface language: the server holds it; the device caches it for the first paint.
+  const [lang, setLangState] = useState(() =>
+    initialLang({
+      cached: safeStorageGet(CACHE_KEY),
+      pageLang: document.documentElement.dataset.lang,
+      navigatorLang: navigator.language,
+    })
+  );
+  const postLanguage = useCallback(async (next) => {
+    try {
+      const res = await fetch('/api/settings/language', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ language: next }),
+      });
+      if (res.ok) safeStorageRemove(PENDING_KEY);
+    } catch {
+      // offline: stays pending and is retried when the next bundle arrives
+    }
+  }, []);
+  const switchLang = useCallback(
+    (next) => {
+      setLangState(next);
+      safeStorageSet(CACHE_KEY, next);
+      safeStorageSet(PENDING_KEY, '1');
+      postLanguage(next);
+    },
+    [postLanguage]
+  );
+  const langValue = useMemo(() => makeLangValue(lang, switchLang), [lang, switchLang]);
+  setActiveLang(lang);
+  setVoiceLang(lang);
   const [focusOpen, setFocusOpen] = useState(false);
   const [selectedDate, setSelectedDate] = useState(todayIso);
   const [pendingProgramPill, setPendingProgramPill] = useState(null);
@@ -143,6 +200,23 @@ export default function App() {
     }
   });
   const [loading, setLoading] = useState(!bundle);
+  // Adopt the server's language unless this device has a switch that hasn't reached it yet.
+  const serverLang = bundle?.language;
+  // Built-in exercise/program text shown in the active language; the raw bundle stays as the server sent it.
+  const viewBundle = useMemo(() => localizeBundle(bundle, lang), [bundle, lang]);
+  useEffect(() => {
+    if (!serverLang) return;
+    if (safeStorageGet(PENDING_KEY)) {
+      if (serverLang !== lang) postLanguage(lang);
+      else safeStorageRemove(PENDING_KEY);
+      return;
+    }
+    if (serverLang !== lang) {
+      setLangState(serverLang);
+      safeStorageSet(CACHE_KEY, serverLang);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [serverLang]);
   const [syncState, setSyncState] = useState('idle'); // 'idle' | 'saving' | 'saved' | 'offline'
   const [offlineCount, setOfflineCount] = useState(() => readOfflineQueue().length);
   const [restTimer, setRestTimer] = useState(null);
@@ -439,18 +513,20 @@ export default function App() {
     return (
       <div className="min-h-dvh bg-bg text-muted flex items-center justify-center gap-2 text-sm">
         <Loader2 className="w-4 h-4 animate-spin text-accent-ink" />
-        <span>Yükleniyor...</span>
+        <span>{t('app.loading')}</span>
       </div>
     );
   }
 
   if (authState.locked) {
     return (
-      <PinLockScreen
-        onUnlocked={() => {
-          setAuthState({ checked: true, locked: false });
-        }}
-      />
+      <LangProvider value={langValue}>
+        <PinLockScreen
+          onUnlocked={() => {
+            setAuthState({ checked: true, locked: false });
+          }}
+        />
+      </LangProvider>
     );
   }
 
@@ -506,7 +582,7 @@ export default function App() {
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         markSaved();
-        return { ok: false, error: data.error || 'Plan güncellenemedi' };
+        return { ok: false, error: data.error || t('app.planUpdateFailed') };
       }
       if (data.bundle) {
         setBundle(data.bundle);
@@ -517,7 +593,7 @@ export default function App() {
     } catch {
       clearSyncTimers();
       enqueueOffline({ url, method: 'POST', body });
-      return { ok: false, offline: true, error: 'Çevrimdışı: bağlantı gelince uygulanacak' };
+      return { ok: false, offline: true, error: t('app.offlineQueued') };
     }
   };
 
@@ -688,7 +764,7 @@ export default function App() {
     setRestTimer((prev) => ({
       totalSec: seconds,
       endTimeMs: Date.now() + seconds * 1000,
-      label: prev?.label || 'Dinlenme Sayacı',
+      label: prev?.label || t('rest.timer'),
       notified: false,
     }));
   };
@@ -699,7 +775,7 @@ export default function App() {
     COACH_MODEL_OPTIONS.find((m) => m.id === coachModel) || COACH_MODEL_OPTIONS[0];
 
   return (
-    <>
+    <LangProvider value={langValue}>
     {/* iOS home-screen apps only paint as far as the document's own height
         (clientHeight = screen - top safe area). The chat shell is fixed, so give
         the document a full-screen-tall canvas or the bottom 62pt stays unpainted. */}
@@ -719,30 +795,34 @@ export default function App() {
             <button
               type="button"
               onClick={() => handleChangeDate(shiftIsoDate(selectedDate, -1))}
-              aria-label="Önceki gün"
+              aria-label={t('app.prevDay')}
               className="w-10 h-10 rounded-full flex items-center justify-center text-muted active:bg-surface-2"
             >
               <ChevronLeft className="w-5 h-5" />
             </button>
             <label className="relative px-1 cursor-pointer min-w-[7.5rem] text-center">
               <div className="font-display text-xl font-bold leading-none text-ink">
-                {isToday ? 'Bugün' : formatHeaderDate(selectedDate)}
+                {isToday ? t('app.today') : formatHeaderDate(selectedDate)}
               </div>
               <div className="text-[11px] text-muted tabular-nums mt-0.5">
-                {isToday ? formatHeaderDate(selectedDate) : bundle?.scheduledProgram?.dayName || ' '}
+                {isToday
+                  ? formatHeaderDate(selectedDate)
+                  : getLang() === 'tr'
+                    ? viewBundle?.scheduledProgram?.dayName || ' '
+                    : fmtDate(`${selectedDate}T12:00:00Z`, { weekday: 'long', timeZone: 'UTC' })}
               </div>
               <input
                 type="date"
                 value={selectedDate}
                 onChange={(e) => e.target.value && handleChangeDate(e.target.value)}
                 className="absolute inset-0 opacity-0 cursor-pointer"
-                aria-label="Tarih seç"
+                aria-label={t('app.pickDate')}
               />
             </label>
             <button
               type="button"
               onClick={() => handleChangeDate(shiftIsoDate(selectedDate, 1))}
-              aria-label="Sonraki gün"
+              aria-label={t('app.nextDay')}
               className="w-10 h-10 rounded-full flex items-center justify-center text-muted active:bg-surface-2"
             >
               <ChevronRight className="w-5 h-5" />
@@ -753,7 +833,7 @@ export default function App() {
                 onClick={() => handleChangeDate(todayIso())}
                 className="ml-1 h-8 px-3 rounded-full bg-surface-2 text-ink-2 text-xs font-semibold"
               >
-                Bugüne dön
+                {t('app.backToToday')}
               </button>
             )}
           </div>
@@ -774,26 +854,35 @@ export default function App() {
                 {syncState === 'offline' || offlineCount > 0 ? (
                   <>
                     <WifiOff className="w-3.5 h-3.5" />
-                    <span>Kuyruk ({offlineCount})</span>
+                    <span>{t('app.queue', { n: offlineCount })}</span>
                   </>
                 ) : syncState === 'saved' ? (
                   <>
                     <Check className="w-3.5 h-3.5" />
-                    <span>Kaydedildi</span>
+                    <span>{t('app.saved')}</span>
                   </>
                 ) : (
                   <>
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    <span>Kaydediliyor</span>
+                    <span>{t('app.saving')}</span>
                   </>
                 )}
               </button>
             )}
             <button
               type="button"
+              onClick={() => switchLang(lang === 'tr' ? 'en' : 'tr')}
+              aria-label={langValue.t('lang.switchLabel')}
+              title={langValue.t('lang.switchLabel')}
+              className="w-10 h-10 rounded-full flex items-center justify-center text-muted active:bg-surface-2 text-[12px] font-extrabold tracking-wide"
+            >
+              {langValue.t('lang.switchTo')}
+            </button>
+            <button
+              type="button"
               onClick={theme.cycle}
-              aria-label={`Tema: ${THEME_LABEL[theme.pref]}. Değiştirmek için dokun`}
-              title={`Tema: ${THEME_LABEL[theme.pref]}`}
+              aria-label={t('theme.aria', { mode: t(`theme.${theme.pref}`) })}
+              title={t('theme.title', { mode: t(`theme.${theme.pref}`) })}
               className="w-10 h-10 rounded-full flex items-center justify-center text-muted active:bg-surface-2"
             >
               {theme.pref === 'light' ? <Sun className="w-5 h-5" /> : theme.pref === 'dark' ? <Moon className="w-5 h-5" /> : <SunMoon className="w-5 h-5" />}
@@ -801,8 +890,8 @@ export default function App() {
             <button
               type="button"
               onClick={() => setExportOpen(true)}
-              aria-label="Dışa aktar"
-              title="Dışa aktar"
+              aria-label={t('app.export')}
+              title={t('app.export')}
               className="w-10 h-10 rounded-full flex items-center justify-center text-muted active:bg-surface-2"
             >
               <Share className="w-5 h-5" />
@@ -816,19 +905,19 @@ export default function App() {
             {/* Model is picked automatically: Flash for chat, Neon for planning/analysis */}
             <div className="inline-flex items-center gap-1.5 pl-2.5 pr-3 py-1.5 rounded-full bg-surface/95 border border-line-strong/80 text-[11px] font-semibold text-ink-2">
               <Sparkles className="w-3.5 h-3.5 text-accent-ink" />
-              <span>Otomatik model</span>
-              <span className="text-faint">· sohbet Flash, plan Neon</span>
+              <span>{t('coach.autoModel')}</span>
+              <span className="text-faint">{t('coach.autoModelHint')}</span>
             </div>
 
             {coachHasMessages && (
               <button
                 type="button"
                 onClick={() => setClearChatSeq((s) => s + 1)}
-                title="Sohbet geçmişini temizle"
+                title={t('coach.clearHistory')}
                 className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-surface/80 border border-line text-[11px] font-semibold text-muted hover:text-danger-ink active:scale-95 transition-colors"
               >
                 <Trash2 className="w-3.5 h-3.5" />
-                <span>Temizle</span>
+                <span>{t('coach.clear')}</span>
               </button>
             )}
           </div>
@@ -846,7 +935,7 @@ export default function App() {
         {loading || !bundle ? (
           <div className="py-16 flex items-center justify-center gap-2 text-sm text-muted">
             <Loader2 className="w-4 h-4 animate-spin text-accent-ink" />
-            <span>Yükleniyor...</span>
+            <span>{t('app.loading')}</span>
           </div>
         ) : (
           <div
@@ -855,7 +944,7 @@ export default function App() {
           >
             {activeTab === 'workout' && (
               <WorkoutView
-                bundle={bundle}
+                bundle={viewBundle}
                 onSelectDate={handleChangeDate}
                 onPlanAction={handlePlanAction}
                 todayStr={todayIso()}
@@ -884,7 +973,7 @@ export default function App() {
             {activeTab === 'nutrition' && (
               <Suspense fallback={null}>
                 <NutritionView
-                  bundle={bundle}
+                  bundle={viewBundle}
                   onAddMeal={handleAddMeal}
                   onDeleteMeal={handleDeleteMeal}
                   onUpdateMetrics={handleUpdateMetrics}
@@ -895,7 +984,7 @@ export default function App() {
             {activeTab === 'metrics' && (
               <Suspense fallback={null}>
                 <MetricsView
-                  bundle={bundle}
+                  bundle={viewBundle}
                   onUpdateMetrics={handleUpdateMetrics}
                   onBundleUpdated={(nextBundle) => {
                     setBundle(nextBundle);
@@ -922,7 +1011,7 @@ export default function App() {
 
       {/* Bottom navigation: a bar marks the active tab; the label goes full ink */}
       <nav
-        aria-label="Ana menü"
+        aria-label={t('nav.main')}
         hidden={isChatLayout && keyboardOpen}
         className={`${
           isChatLayout ? 'relative shrink-0' : 'fixed bottom-0 left-0 right-0'
@@ -936,7 +1025,8 @@ export default function App() {
           >
             <div className="h-[3px] w-10 rounded-b-full bg-accent" />
           </div>
-          {NAV_ITEMS.map(({ id, label, Icon }) => {
+          {NAV_ITEMS.map(({ id, labelKey, Icon }) => {
+            const label = t(labelKey);
             const active = activeTab === id;
             return (
               <button
@@ -964,6 +1054,6 @@ export default function App() {
         onRestored={refreshBundleSilently}
       />
     </div>
-    </>
+    </LangProvider>
   );
 }

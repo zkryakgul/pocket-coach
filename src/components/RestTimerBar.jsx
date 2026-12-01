@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Timer, Plus, X, Volume2, VolumeX, Music } from 'lucide-react';
+import { t } from '../i18n/core.js';
 import { createCueTracker, getCueMode, nextCueMode, setCueMode, unlockAudio } from '../audio/voiceCues.js';
 
 export default function RestTimerBar({ timerState, onAdjust, onResetDuration, onDismiss, hidden = false }) {
@@ -62,7 +63,7 @@ export default function RestTimerBar({ timerState, onAdjust, onResetDuration, on
             </div>
             <div className="min-w-0">
               <div className="text-[11px] uppercase tracking-wider text-muted truncate">
-                {isDone ? 'Dinlenme Bitti! Sıradaki Set' : timerState.label || 'Dinlenme Sayacı'}
+                {isDone ? t('rest.done') : timerState.label || t('rest.timer')}
               </div>
               <div className="font-display text-[26px] font-bold tabular-nums text-ink leading-none">
                 {mins}:{secs}
@@ -77,7 +78,7 @@ export default function RestTimerBar({ timerState, onAdjust, onResetDuration, on
                 unlockAudio();
                 setCueModeState(setCueMode(nextCueMode(cueMode)));
               }}
-              aria-label={`Uyarı sesi: ${cueMode === 'voice' ? 'sesli' : cueMode === 'music' ? 'müzik modu' : 'sessiz'}`}
+              aria-label={t('cue.aria', { mode: t(`cue.${cueMode}`) })}
               className={`p-2 rounded-xl active:scale-95 ${
                 voiceOn
                   ? 'bg-accent/20 text-accent-ink'
@@ -111,7 +112,7 @@ export default function RestTimerBar({ timerState, onAdjust, onResetDuration, on
             <button
               type="button"
               onClick={onDismiss}
-              aria-label="Sayacı kapat"
+              aria-label={t('rest.close')}
               className="p-2 rounded-xl bg-surface-2 hover:bg-surface-3 text-muted hover:text-ink active:scale-95"
             >
               <X className="w-4 h-4" />

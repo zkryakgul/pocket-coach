@@ -1,4 +1,5 @@
 import { getProfile } from './profile.js';
+import { st } from './i18n.js';
 
 function fmtNum(n) {
   if (n === null || n === undefined || Number.isNaN(Number(n))) return '0';
@@ -20,7 +21,8 @@ function formatSetItem(s) {
   return `${s.reps ?? 0} tekrar`;
 }
 
-export function formatSingleDayBlock(dbManager, dateStr, includeEnvelope = true) {
+// `lang` is the export's language; the coach prompt always uses the Turkish block.
+export function formatSingleDayBlock(dbManager, dateStr, includeEnvelope = true, lang = 'tr') {
   const bundle = dbManager.getDayBundle(dateStr);
   const latestWeight = dbManager.getLatestWeightUpTo(dateStr);
 
@@ -28,8 +30,8 @@ export function formatSingleDayBlock(dbManager, dateStr, includeEnvelope = true)
     bundle.metrics.weight_kg !== null && bundle.metrics.weight_kg !== undefined
       ? `${fmtNum(bundle.metrics.weight_kg)} kg`
       : latestWeight
-      ? `${fmtNum(latestWeight.weight_kg)} kg (son)`
-      : 'Ölçülmedi';
+      ? `${fmtNum(latestWeight.weight_kg)} kg (${st(lang, 'export.latest')})`
+      : st(lang, 'export.notMeasured');
 
   const waterStr = `${fmtNum(bundle.metrics.water_liters || 0)}L`;
   const stepsStr = `${bundle.metrics.steps || 0}`;
@@ -37,7 +39,7 @@ export function formatSingleDayBlock(dbManager, dateStr, includeEnvelope = true)
   const programName = bundle.session
     ? bundle.session.program_type
     : bundle.plan.title;
-  const warmupStr = bundle.session?.warmup_completed ? 'Evet' : 'Hayır';
+  const warmupStr = bundle.session?.warmup_completed ? st(lang, 'export.yes') : st(lang, 'export.no');
 
   // Group completed sets by exercise name preserving order
   const groupedExercises = new Map();
@@ -54,7 +56,7 @@ export function formatSingleDayBlock(dbManager, dateStr, includeEnvelope = true)
       ? Array.from(groupedExercises.entries())
           .map(([name, sets]) => `- ${name}: ${sets.join(', ')}`)
           .join('\n')
-      : '- Kayıtlı set yok';
+      : st(lang, 'export.noSets');
 
   const totals = bundle.nutritionLogs.reduce(
     (acc, m) => ({
@@ -69,25 +71,25 @@ export function formatSingleDayBlock(dbManager, dateStr, includeEnvelope = true)
   const mealList =
     bundle.nutritionLogs.length > 0
       ? bundle.nutritionLogs.map((m) => m.meal_name).join(', ')
-      : 'Kayıt yok';
+      : st(lang, 'export.noMeals');
 
   const noteText =
     bundle.session?.notes && bundle.session.notes.trim().length > 0
       ? bundle.session.notes.trim()
-      : 'Not eklenmedi';
+      : st(lang, 'export.noNote');
 
   const body = [
-    `Tarih: ${dateStr} | Kilo: ${weightStr} | Su: ${waterStr} | Adım: ${stepsStr}`,
-    `Program: ${programName} | Isınma: ${warmupStr}`,
+    st(lang, 'export.dayLine', { date: dateStr, weight: weightStr, water: waterStr, steps: stepsStr }),
+    st(lang, 'export.programLine', { program: programName, warmup: warmupStr }),
     '',
-    '# ANTRENMAN',
+    st(lang, 'export.workout'),
     exerciseLines,
     '',
-    `# BESLENME (Hedef: ${getProfile().targets.caloriesTarget} kcal | ${getProfile().targets.proteinTarget}g P)`,
-    `- Toplam: ${Math.round(totals.kcal)} kcal | P: ${fmtNum(totals.p)}g | K: ${fmtNum(totals.c)}g | Y: ${fmtNum(totals.f)}g`,
-    `- Öğünler: ${mealList}`,
+    st(lang, 'export.nutrition', { kcal: getProfile().targets.caloriesTarget, protein: getProfile().targets.proteinTarget }),
+    st(lang, 'export.totals', { kcal: Math.round(totals.kcal), p: fmtNum(totals.p), c: fmtNum(totals.c), f: fmtNum(totals.f) }),
+    st(lang, 'export.meals', { list: mealList }),
     '',
-    '# NOTLAR',
+    st(lang, 'export.notes'),
     `- ${noteText}`,
   ].join('\n');
 
@@ -104,16 +106,16 @@ function shiftDays(dateStr, delta) {
   return dt.toISOString().slice(0, 10);
 }
 
-export function formatWeekCoachExport(dbManager, endDateStr) {
+export function formatWeekCoachExport(dbManager, endDateStr, lang = 'tr') {
   const days = [];
   for (let i = 6; i >= 0; i--) {
     const d = shiftDays(endDateStr, -i);
-    days.push(formatSingleDayBlock(dbManager, d, false));
+    days.push(formatSingleDayBlock(dbManager, d, false, lang));
   }
   const startDate = shiftDays(endDateStr, -6);
   return [
     '[FITNESS_COACH_SYNC]',
-    `Dönem: Son 7 Gün (${startDate} -> ${endDateStr})`,
+    st(lang, 'export.period', { start: startDate, end: endDateStr }),
     '',
     days.join('\n\n---\n\n'),
     '[/FITNESS_COACH_SYNC]',

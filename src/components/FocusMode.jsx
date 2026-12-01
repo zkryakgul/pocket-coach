@@ -20,8 +20,10 @@ import {
   X,
   Youtube,
 } from 'lucide-react';
+import { fmtNum, getLang, t } from '../i18n/core.js';
+import { localizedWarmups } from '../../shared/i18n/localize.js';
 import { WARMUP_EXERCISES, YOUTUBE_TUTORIALS } from '../../shared/programData.js';
-import { buzz, getCueMode, nextCueMode, nextUpPhrase, say, setCueMode, unlockAudio } from '../audio/voiceCues.js';
+import { buzz, getCueMode, nextCueMode, nextUpPhrase, phrase, say, setCueMode, unlockAudio } from '../audio/voiceCues.js';
 import {
   findResumePoint,
   formatClock,
@@ -37,7 +39,7 @@ import {
 const WARMUP_SWITCH_SEC = 10;
 
 // 'music' keeps the user's music playing (tones instead of speech); see voiceCues.js
-const CUE_LABEL = { voice: 'Sesli', music: 'Müzik', off: 'Sessiz' };
+const cueLabel = (mode) => t(`cueShort.${mode}`);
 
 const startKey = (date) => `zek-focus-start-${date}`;
 
@@ -51,8 +53,13 @@ function readStart(date) {
 }
 
 /** "Sol" -> "Sol taraf"; custom labels like "Sol Önde" stay as they are. */
+// Warm-up steps carry 'Sol'/'Sağ' from the prescription parser; show them in the active language.
+function sideWord(s) {
+  return s === 'Sol' ? t('side.left') : s === 'Sağ' ? t('side.right') : s;
+}
+
 function sideName(label) {
-  return /^(sol|sağ)$/i.test(label) ? `${label} taraf` : label;
+  return /^(sol|sağ|left|right)$/i.test(label) ? t('side.named', { label }) : label;
 }
 
 function sideOf(row) {
@@ -71,7 +78,7 @@ function Stepper({ label, unit, value, step, min = 0, onChange, decimal = false 
         <button
           type="button"
           onClick={() => set(num - step)}
-          aria-label={`${label} azalt`}
+          aria-label={t('stepper.decrease', { label })}
           className="w-14 shrink-0 flex items-center justify-center text-ink-2 active:bg-surface-3 transition-colors"
         >
           <Minus className="w-5 h-5" />
@@ -96,7 +103,7 @@ function Stepper({ label, unit, value, step, min = 0, onChange, decimal = false 
         <button
           type="button"
           onClick={() => set(num + step)}
-          aria-label={`${label} artır`}
+          aria-label={t('stepper.increase', { label })}
           className="w-14 shrink-0 flex items-center justify-center text-ink-2 active:bg-surface-3 transition-colors"
         >
           <Plus className="w-5 h-5" />
@@ -111,14 +118,14 @@ function ExecBadge({ ex }) {
   if (type === 'unilateral') {
     return (
       <span className="inline-flex items-center gap-1 rounded-full bg-uni/15 text-uni-ink px-2 py-0.5 text-[11px] font-semibold">
-        <ArrowLeftRight className="w-3 h-3" /> Tek taraf
+        <ArrowLeftRight className="w-3 h-3" /> {t('focus.oneSide')}
       </span>
     );
   }
   if (type === 'alternating') {
     return (
       <span className="inline-flex items-center gap-1 rounded-full bg-warn/15 text-warn-ink px-2 py-0.5 text-[11px] font-semibold">
-        <Repeat className="w-3 h-3" /> Dönüşümlü
+        <Repeat className="w-3 h-3" /> {t('focus.alternating')}
       </span>
     );
   }
@@ -147,7 +154,7 @@ function RestRing({ remaining, total }) {
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-info-ink">Dinlenme</div>
+        <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-info-ink">{t('focus.rest')}</div>
         <div className="font-display text-[64px] leading-none font-bold tabular-nums text-ink" role="timer" aria-live="off">
           {formatClock(remaining)}
         </div>
@@ -199,13 +206,13 @@ function FocusModeInner({
   const [startedAt] = useState(() => {
     const saved = readStart(date);
     if (saved) return saved;
-    const t = Date.now();
+    const now = Date.now();
     try {
-      localStorage.setItem(startKey(date), String(t));
+      localStorage.setItem(startKey(date), String(now));
     } catch {
       // not remembered across reloads
     }
-    return t;
+    return now;
   });
 
   const ex = exercises[cursor.exIndex];
@@ -237,14 +244,14 @@ function FocusModeInner({
     if (fromRow && !fromRow.completed) {
       // unilateral: only one side is done; stay and cue the other side
       pendingAdvance.current = null;
-      say(sideName((exercises[from]?.sideLabels || ['Sol', 'Sağ'])[1]));
+      say(sideName((exercises[from]?.sideLabels || [t('side.left'), t('side.right')])[1]));
       return;
     }
     pendingAdvance.current = null;
     const next = nextPointAfter(exercises, setsByExercise, from);
     if (!next) {
       setFinished(true);
-      say('Antrenman tamam. Eline sağlık.');
+      say(phrase('workoutDone'));
       return;
     }
     setCursor({ exIndex: next.exIndex, setIndex: next.setIndex });
@@ -262,11 +269,11 @@ function FocusModeInner({
     if (!restWasRunning.current) return;
     restWasRunning.current = false;
     if (!ex || finished) return;
-    const t = setTimeout(() => {
+    const timer = setTimeout(() => {
       const firstOfExercise = rows.slice(0, cursor.setIndex).every((r) => !r.completed);
       say(
         nextUpPhrase({
-          exerciseName: ex.name,
+          exerciseName: ex.label || ex.name,
           setNumber: cursor.setIndex + 1,
           totalSets: rows.length,
           newExercise: firstOfExercise && cursor.setIndex === 0,
@@ -274,15 +281,15 @@ function FocusModeInner({
         })
       );
     }, 1400);
-    return () => clearTimeout(t);
+    return () => clearTimeout(timer);
   }, [resting]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!exercises.length) {
     return (
       <div className="fixed inset-0 z-50 bg-bg text-ink flex flex-col items-center justify-center p-6 text-center">
-        <p className="text-muted">Bugün için hareket yok. Dinlenme günü.</p>
+        <p className="text-muted">{t('focus.noExercises')}</p>
         <button type="button" onClick={onClose} className="mt-4 px-5 py-3 rounded-2xl bg-surface-2 font-semibold">
-          Kapat
+          {t('common.close')}
         </button>
       </div>
     );
@@ -300,7 +307,7 @@ function FocusModeInner({
   const step = weightStep(ex, row?.weight_kg);
   const isUni = ex.executionType === 'unilateral';
   const side = sideOf(row);
-  const [leftLabel, rightLabel] = ex.sideLabels || ['Sol', 'Sağ'];
+  const [leftLabel, rightLabel] = ex.sideLabels || [t('side.left'), t('side.right')];
   const holdKeyBase = `${ex.slug}-${cursor.setIndex}`;
   const holdKey = isUni ? `${holdKeyBase}-${side === 'left' ? 'L' : 'R'}` : holdKeyBase;
   const holding = holdTimer?.key === holdKey;
@@ -345,8 +352,8 @@ function FocusModeInner({
     unlockAudio();
     const next = setCueMode(nextCueMode(cueMode));
     setCueModeState(next);
-    if (next === 'voice') say('Sesli komut');
-    else if (next === 'music') say('Müzik modu'); // plays the chime: music keeps going
+    if (next === 'voice') say(phrase('voiceMode'));
+    else if (next === 'music') say(phrase('musicMode')); // plays the chime: music keeps going
   };
 
   const elapsed = Math.floor((now - startedAt) / 1000);
@@ -358,8 +365,8 @@ function FocusModeInner({
   const setSummary = (r, e = ex) => {
     if (!r) return '';
     if (e.mode === 'weight_reps') return `${formatKg(r.weight_kg)} kg × ${r.reps}`;
-    if (e.mode === 'reps_only') return `${r.reps} tekrar`;
-    return `${r.duration_sec} sn`;
+    if (e.mode === 'reps_only') return t('unit.reps', { n: r.reps });
+    return t('unit.secSpaced', { n: r.duration_sec });
   };
 
   return (
@@ -368,7 +375,7 @@ function FocusModeInner({
       style={{ paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}
       role="dialog"
       aria-modal="true"
-      aria-label="Antrenman modu"
+      aria-label={t('focus.aria')}
     >
       {/* Top bar */}
       <div className="w-full max-w-xl mx-auto px-4 pt-3">
@@ -376,7 +383,7 @@ function FocusModeInner({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Antrenman modunu kapat"
+            aria-label={t('focus.close')}
             className="w-11 h-11 -ml-1.5 rounded-full flex items-center justify-center text-ink-2 active:bg-surface-2"
           >
             <X className="w-6 h-6" />
@@ -385,17 +392,17 @@ function FocusModeInner({
             type="button"
             onClick={() => setListOpen(true)}
             className="flex-1 min-w-0 text-left"
-            aria-label="Hareket listesi"
+            aria-label={t('focus.list')}
           >
             <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted truncate">{plan.title}</div>
             <div className="text-sm font-semibold text-ink-2 tabular-nums">
-              {summary.setsDone}/{summary.setsTotal} set · {formatClock(elapsed)}
+              {t('focus.progressLine', { done: summary.setsDone, total: summary.setsTotal, time: formatClock(elapsed) })}
             </div>
           </button>
           <button
             type="button"
             onClick={() => setListOpen(true)}
-            aria-label="Hareket listesi"
+            aria-label={t('focus.list')}
             className="w-11 h-11 rounded-full flex items-center justify-center text-ink-2 active:bg-surface-2"
           >
             <ListOrdered className="w-5 h-5" />
@@ -403,13 +410,13 @@ function FocusModeInner({
           <button
             type="button"
             onClick={cycleCueMode}
-            aria-label={`Uyarı sesi: ${CUE_LABEL[cueMode]}. Değiştirmek için dokun`}
+            aria-label={t('cue.ariaTap', { mode: cueLabel(cueMode) })}
             className={`h-9 px-2.5 -mr-1 rounded-full flex items-center gap-1 text-[11px] font-semibold active:bg-surface-2 ${
               cueMode === 'off' ? 'text-faint bg-surface-2' : cueMode === 'music' ? 'text-info-ink bg-info/15' : 'text-ink-2 bg-surface-2'
             }`}
           >
             {cueMode === 'voice' ? <Volume2 className="w-4 h-4" /> : cueMode === 'music' ? <Music className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
-            {CUE_LABEL[cueMode]}
+            {cueLabel(cueMode)}
           </button>
         </div>
         {/* one segment per exercise */}
@@ -442,7 +449,7 @@ function FocusModeInner({
               onDone={() => {
                 if (!warmupCompleted) onToggleWarmup();
                 setShowWarmup(false);
-                say(nextUpPhrase({ exerciseName: ex.name, setNumber: 1, totalSets: rows.length, newExercise: true }));
+                say(nextUpPhrase({ exerciseName: ex.label || ex.name, setNumber: 1, totalSets: rows.length, newExercise: true }));
               }}
               onSkip={() => setShowWarmup(false)}
             />
@@ -465,24 +472,24 @@ function FocusModeInner({
                   className="w-16 h-16 rounded-xl object-contain bg-white shrink-0"
                 />
                 <div className="min-w-0">
-                  <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">Sıradaki</div>
-                  <div className="font-display text-xl font-bold leading-tight truncate">{nextEx.name}</div>
+                  <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">{t('focus.upNext')}</div>
+                  <div className="font-display text-xl font-bold leading-tight truncate">{nextEx.label || nextEx.name}</div>
                   <div className="text-sm text-ink-2 tabular-nums">
                     Set {nextPoint.setIndex + 1}/{(setsByExercise[nextEx.name] || []).length} · {setSummary(nextRow, nextEx)}
                   </div>
                 </div>
               </div>
-              <p className="mt-3 text-xs text-faint">10 saniye kala ve süre bitince sesli haber veririm.</p>
+              <p className="mt-3 text-xs text-faint">{t('focus.restHint')}</p>
             </div>
           ) : (
             <div className="pt-4">
               <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">
                 <span>
-                  Hareket {cursor.exIndex + 1}/{exercises.length}
+                  {t('focus.exerciseN', { n: cursor.exIndex + 1, total: exercises.length })}
                 </span>
                 {ex.postureTag && <span className="text-faint">· {ex.postureTag}</span>}
               </div>
-              <h1 className="font-display text-[34px] leading-[1.02] font-bold mt-1 text-balance">{ex.name}</h1>
+              <h1 className="font-display text-[34px] leading-[1.02] font-bold mt-1 text-balance">{ex.label || ex.name}</h1>
               <div className="mt-1.5 flex flex-wrap items-center gap-2 text-sm text-ink-2">
                 <span className="font-semibold">{ex.targetText}</span>
                 <ExecBadge ex={ex} />
@@ -492,7 +499,7 @@ function FocusModeInner({
                 type="button"
                 onClick={() => setMediaOpen(true)}
                 className="mt-4 w-full rounded-3xl bg-white overflow-hidden border border-line flex items-center justify-center"
-                aria-label="Hareketi büyük göster"
+                aria-label={t('focus.enlarge')}
               >
                 <img src={media} alt={ex.englishName || ex.name} className="w-full h-[min(30vh,240px)] object-contain" />
               </button>
@@ -509,7 +516,7 @@ function FocusModeInner({
               {prev?.sets?.length > 0 && (
                 <div className="mt-3 flex items-baseline gap-2 text-sm">
                   <RotateCcw className="w-3.5 h-3.5 text-faint shrink-0 translate-y-0.5" />
-                  <span className="text-muted">Geçen sefer</span>
+                  <span className="text-muted">{t('focus.lastTime')}</span>
                   <span className="text-ink-2 tabular-nums truncate">
                     {prev.sets.map((s) => setSummary(s)).join(' · ')}
                   </span>
@@ -517,7 +524,7 @@ function FocusModeInner({
               )}
 
               {/* set chips */}
-              <div className="mt-4 flex flex-wrap gap-2" role="tablist" aria-label="Setler">
+              <div className="mt-4 flex flex-wrap gap-2" role="tablist" aria-label={t('focus.sets')}>
                 {rows.map((r, i) => {
                   const active = i === cursor.setIndex;
                   return (
@@ -544,7 +551,7 @@ function FocusModeInner({
                 <button
                   type="button"
                   onClick={() => addSet(ex)}
-                  aria-label="Set ekle"
+                  aria-label={t('focus.addSetAria')}
                   className="h-12 w-12 rounded-2xl border border-dashed border-line-strong text-muted flex items-center justify-center"
                 >
                   <Plus className="w-4 h-4" />
@@ -556,7 +563,7 @@ function FocusModeInner({
                       if (cursor.setIndex >= rows.length - 1) setCursor({ exIndex: cursor.exIndex, setIndex: rows.length - 2 });
                       removeLastSet(ex);
                     }}
-                    aria-label="Son seti sil"
+                    aria-label={t('focus.removeSetAria')}
                     className="h-12 w-12 rounded-2xl border border-dashed border-line-strong text-muted flex items-center justify-center"
                   >
                     <Minus className="w-4 h-4" />
@@ -592,25 +599,25 @@ function FocusModeInner({
                 onClick={onSkipRest}
                 className="h-16 rounded-2xl bg-ink text-bg font-semibold flex items-center justify-center gap-1.5 active:opacity-90"
               >
-                Atla <SkipForward className="w-4 h-4" />
+                {t('focus.skip')} <SkipForward className="w-4 h-4" />
               </button>
             </div>
           ) : row?.completed ? (
             <div className="space-y-2">
               <div className="flex gap-3">
                 {ex.mode === 'weight_reps' && (
-                  <Stepper label="Ağırlık" unit="kg" decimal value={row.weight_kg} step={step} onChange={(v) => updateSetField(ex.name, cursor.setIndex, 'weight_kg', v)} />
+                  <Stepper label={t('focus.weight')} unit="kg" decimal value={row.weight_kg} step={step} onChange={(v) => updateSetField(ex.name, cursor.setIndex, 'weight_kg', v)} />
                 )}
                 {(ex.mode === 'weight_reps' || ex.mode === 'reps_only') && (
-                  <Stepper label="Tekrar" unit="tekrar" value={row.reps} step={1} onChange={(v) => updateSetField(ex.name, cursor.setIndex, 'reps', v)} />
+                  <Stepper label={t('focus.reps')} unit={t('unit.repsWord')} value={row.reps} step={1} onChange={(v) => updateSetField(ex.name, cursor.setIndex, 'reps', v)} />
                 )}
                 {ex.mode === 'duration_sec' && (
-                  <Stepper label="Süre" unit="saniye" value={row.duration_sec} step={5} onChange={(v) => updateSetField(ex.name, cursor.setIndex, 'duration_sec', v)} />
+                  <Stepper label={t('focus.duration')} unit={t('unit.seconds')} value={row.duration_sec} step={5} onChange={(v) => updateSetField(ex.name, cursor.setIndex, 'duration_sec', v)} />
                 )}
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <button type="button" onClick={undoSet} className="h-14 rounded-2xl bg-surface-2 font-semibold text-ink-2 active:bg-surface-3">
-                  Geri al
+                  {t('plan.undo')}
                 </button>
                 <button
                   type="button"
@@ -621,7 +628,7 @@ function FocusModeInner({
                   }}
                   className="h-14 rounded-2xl bg-ink text-bg font-semibold active:opacity-90"
                 >
-                  Sıradakine geç
+                  {t('focus.goNext')}
                 </button>
               </div>
             </div>
@@ -630,11 +637,11 @@ function FocusModeInner({
               {ex.mode !== 'duration_sec' ? (
                 <div className="flex gap-3">
                   {ex.mode === 'weight_reps' && (
-                    <Stepper label="Ağırlık" unit="kg" decimal value={row?.weight_kg} step={step} onChange={(v) => updateSetField(ex.name, cursor.setIndex, 'weight_kg', v)} />
+                    <Stepper label={t('focus.weight')} unit="kg" decimal value={row?.weight_kg} step={step} onChange={(v) => updateSetField(ex.name, cursor.setIndex, 'weight_kg', v)} />
                   )}
                   <Stepper
-                    label={ex.executionType === 'alternating' ? 'Tekrar (toplam)' : isUni ? 'Tekrar (her taraf)' : 'Tekrar'}
-                    unit="tekrar"
+                    label={ex.executionType === 'alternating' ? t('focus.repsTotal') : isUni ? t('focus.repsPerSide') : t('focus.reps')}
+                    unit={t('unit.repsWord')}
                     value={row?.reps}
                     step={1}
                     onChange={(v) => updateSetField(ex.name, cursor.setIndex, 'reps', v)}
@@ -643,18 +650,18 @@ function FocusModeInner({
               ) : holding ? (
                 <div className="text-center py-1">
                   <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">
-                    {holdDisplay?.phase === 'prep' ? 'Hazırlan' : isUni ? sideName(side === 'left' ? leftLabel : rightLabel) : 'Devam'}
+                    {holdDisplay?.phase === 'prep' ? t('focus.getReady') : isUni ? sideName(side === 'left' ? leftLabel : rightLabel) : t('focus.keepGoing')}
                   </div>
                   <div className={`font-display text-[72px] leading-none font-bold tabular-nums ${holdDisplay?.phase === 'prep' ? 'text-warn-ink' : 'text-ink'}`}>
                     {holdDisplay?.phase === 'prep' ? holdDisplay.sec : formatClock(holdDisplay?.sec ?? row.duration_sec)}
                   </div>
                 </div>
               ) : (
-                <Stepper label="Süre" unit="saniye" value={row?.duration_sec} step={5} onChange={(v) => updateSetField(ex.name, cursor.setIndex, 'duration_sec', v)} />
+                <Stepper label={t('focus.duration')} unit={t('unit.seconds')} value={row?.duration_sec} step={5} onChange={(v) => updateSetField(ex.name, cursor.setIndex, 'duration_sec', v)} />
               )}
 
               {isUni && (
-                <div className="flex gap-2 text-sm" aria-label="Taraf durumu">
+                <div className="flex gap-2 text-sm" aria-label={t('focus.sideStatus')}>
                   {[
                     ['left', leftLabel, row?.leftDone],
                     ['right', rightLabel, row?.rightDone],
@@ -679,7 +686,7 @@ function FocusModeInner({
                     onClick={() => startHold(holdKey)}
                     className="w-full h-16 rounded-2xl bg-surface-2 text-ink font-display text-2xl font-bold flex items-center justify-center gap-2 active:bg-surface-3"
                   >
-                    <Square className="w-5 h-5 fill-current" /> Durdur
+                    <Square className="w-5 h-5 fill-current" /> {t('focus.stop')}
                   </button>
                 ) : (
                   <div className="flex gap-2">
@@ -689,12 +696,12 @@ function FocusModeInner({
                       className="flex-1 h-16 rounded-2xl bg-accent text-on-accent font-display text-2xl font-bold flex items-center justify-center gap-2 active:brightness-95"
                     >
                       <Play className="w-5 h-5 fill-current" />
-                      {isUni ? `${side === 'left' ? leftLabel : rightLabel} başlat` : 'Başlat'}
+                      {isUni ? t('focus.startSide', { side: side === 'left' ? leftLabel : rightLabel }) : t('workout.startHold')}
                     </button>
                     <button
                       type="button"
                       onClick={markDone}
-                      aria-label="Süresiz tamamla"
+                      aria-label={t('focus.completeNoTimer')}
                       className="w-16 h-16 rounded-2xl bg-surface-2 text-ink-2 flex items-center justify-center active:bg-surface-3"
                     >
                       <Check className="w-6 h-6" />
@@ -708,7 +715,7 @@ function FocusModeInner({
                   className="w-full h-16 rounded-2xl bg-accent text-on-accent font-display text-2xl font-bold uppercase tracking-wide flex items-center justify-center gap-2 active:brightness-95"
                 >
                   <Check className="w-6 h-6" strokeWidth={3} />
-                  {isUni ? `${sideName(side === 'left' ? leftLabel : rightLabel)} tamam` : 'Seti tamamla'}
+                  {isUni ? t('focus.sideDone', { side: sideName(side === 'left' ? leftLabel : rightLabel) }) : t('focus.completeSet')}
                 </button>
               )}
 
@@ -719,7 +726,7 @@ function FocusModeInner({
                   onClick={() => goTo(cursor.exIndex - 1)}
                   className="h-10 px-2 -ml-2 flex items-center gap-1 text-sm font-medium text-muted disabled:opacity-30"
                 >
-                  <ChevronLeft className="w-4 h-4" /> Önceki
+                  <ChevronLeft className="w-4 h-4" /> {t('focus.prev')}
                 </button>
                 <button
                   type="button"
@@ -727,7 +734,7 @@ function FocusModeInner({
                   onClick={() => goTo(cursor.exIndex + 1)}
                   className="h-10 px-2 -mr-2 flex items-center gap-1 text-sm font-medium text-muted disabled:opacity-30"
                 >
-                  Sonraki hareket <ChevronRight className="w-4 h-4" />
+                  {t('focus.nextExercise')} <ChevronRight className="w-4 h-4" />
                 </button>
               </div>
             </div>
@@ -752,8 +759,8 @@ function FocusModeInner({
                     <span className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${warmupCompleted ? 'bg-accent text-on-accent' : 'bg-surface-2 text-warn-ink'}`}>
                       {warmupCompleted ? <Check className="w-4 h-4" /> : <Flame className="w-4 h-4" />}
                     </span>
-                    <span className="flex-1 font-semibold">Isınma</span>
-                    <span className="text-sm text-muted">8 dk</span>
+                    <span className="flex-1 font-semibold">{t('focus.warmup')}</span>
+                    <span className="text-sm text-muted">{t('unit.minSpaced', { n: 8 })}</span>
                   </button>
                 </li>
               )}
@@ -772,7 +779,7 @@ function FocusModeInner({
                         {all ? <Check className="w-4 h-4" /> : i + 1}
                       </span>
                       <span className="flex-1 min-w-0">
-                        <span className="block font-semibold truncate">{e.name}</span>
+                        <span className="block font-semibold truncate">{e.label || e.name}</span>
                         <span className="block text-sm text-muted truncate">{e.targetText}</span>
                       </span>
                       <span className="text-sm tabular-nums text-muted">
@@ -788,7 +795,7 @@ function FocusModeInner({
               onClick={() => { setFinished(true); setShowWarmup(false); setListOpen(false); }}
               className="mt-3 w-full h-12 rounded-2xl bg-surface-2 font-semibold text-ink-2"
             >
-              Antrenmanı bitir
+              {t('focus.finish')}
             </button>
           </div>
         </div>
@@ -806,11 +813,11 @@ function FocusModeInner({
                 rel="noopener noreferrer"
                 className="h-11 px-4 rounded-full bg-white text-black font-semibold flex items-center gap-2"
               >
-                <Youtube className="w-4 h-4" /> Videoyu aç
+                <Youtube className="w-4 h-4" /> {t('focus.openVideo')}
               </a>
             )}
             <button type="button" onClick={() => setMediaOpen(false)} className="h-11 px-4 rounded-full bg-white/15 text-white font-semibold">
-              Kapat
+              {t('common.close')}
             </button>
           </div>
         </div>
@@ -827,7 +834,8 @@ function FocusModeInner({
 function WarmupStep({ getMediaUrl, startHold, holdTimer, holdDisplay, onDone, onSkip }) {
   const [moveIdx, setMoveIdx] = useState(0);
   const [stepIdx, setStepIdx] = useState(0);
-  const w = WARMUP_EXERCISES[moveIdx];
+  const warmups = localizedWarmups(getLang());
+  const w = warmups[moveIdx];
   const plan = useMemo(() => warmupPlan(w), [w]);
   const step = plan.steps[stepIdx];
   const holdKey = `warmup:${w.slug}:${stepIdx}`;
@@ -839,10 +847,10 @@ function WarmupStep({ getMediaUrl, startHold, holdTimer, holdDisplay, onDone, on
       onDone();
       return;
     }
-    const next = WARMUP_EXERCISES[moveIdx + 1];
+    const next = warmups[moveIdx + 1];
     setMoveIdx(moveIdx + 1);
     setStepIdx(0);
-    say(`Sıradaki: ${next.name}.`);
+    say(phrase('upNext', { name: next.label || next.name }));
   };
 
   const finishStep = (idx) => {
@@ -861,7 +869,7 @@ function WarmupStep({ getMediaUrl, startHold, holdTimer, holdDisplay, onDone, on
     const opts = chained
       ? {
           prepSec: WARMUP_SWITCH_SEC,
-          prepSay: st.side && st.set === plan.steps[idx - 1].set ? `Taraf değiştir. ${st.side} taraf.` : `Set ${st.set}. Pozisyon al.`,
+          prepSay: st.side && st.set === plan.steps[idx - 1].set ? phrase('switchSide', { side: sideWord(st.side) }) : phrase('setGetInPosition', { n: st.set }),
         }
       : undefined;
     startHold(
@@ -879,18 +887,18 @@ function WarmupStep({ getMediaUrl, startHold, holdTimer, holdDisplay, onDone, on
     runStep(stepIdx);
   };
 
-  const stepLabel = (st) => (st.side ? `${st.set}·${st.side}` : `Set ${st.set}`);
+  const stepLabel = (st) => (st.side ? `${st.set}·${sideWord(st.side)}` : `Set ${st.set}`);
 
   return (
     <div className="pt-4">
       <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">
         <Flame className="w-3.5 h-3.5 text-warn-ink" />
         <span>
-          Isınma {moveIdx + 1}/{WARMUP_EXERCISES.length}
+          {t('focus.warmupN', { n: moveIdx + 1, total: WARMUP_EXERCISES.length })}
         </span>
         {w.postureTag && <span className="text-faint">· {w.postureTag}</span>}
       </div>
-      <h1 className="font-display text-[34px] leading-[1.02] font-bold mt-1 text-balance">{w.name}</h1>
+      <h1 className="font-display text-[34px] leading-[1.02] font-bold mt-1 text-balance">{w.label || w.name}</h1>
       <div className="mt-1.5 flex flex-wrap items-center gap-2 text-sm text-ink-2">
         <span className="font-semibold">{w.prescription}</span>
         <ExecBadge ex={w} />
@@ -901,7 +909,7 @@ function WarmupStep({ getMediaUrl, startHold, holdTimer, holdDisplay, onDone, on
       </div>
       {w.cue && <p className="mt-3 text-[15px] leading-snug text-ink-2">{w.cue}</p>}
 
-      <div className="mt-4 flex flex-wrap gap-2" aria-label="Adımlar">
+      <div className="mt-4 flex flex-wrap gap-2" aria-label={t('focus.steps')}>
         {plan.steps.map((st, i) => (
           <button
             key={i}
@@ -922,7 +930,7 @@ function WarmupStep({ getMediaUrl, startHold, holdTimer, holdDisplay, onDone, on
           holding ? (
             <div className="text-center py-1">
               <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">
-                {holdDisplay?.phase === 'prep' ? `Hazırlan${step?.side ? ` · ${step.side} taraf` : ''}` : step?.side ? `${step.side} taraf` : 'Devam'}
+                {holdDisplay?.phase === 'prep' ? `${t('focus.getReady')}${step?.side ? ` · ${sideName(sideWord(step.side))}` : ''}` : step?.side ? sideName(sideWord(step.side)) : t('focus.keepGoing')}
               </div>
               <div className={`font-display text-[72px] leading-none font-bold tabular-nums ${holdDisplay?.phase === 'prep' ? 'text-warn-ink' : 'text-ink'}`}>
                 {holdDisplay?.phase === 'prep' ? holdDisplay.sec : formatClock(holdDisplay?.sec ?? plan.sec)}
@@ -930,16 +938,16 @@ function WarmupStep({ getMediaUrl, startHold, holdTimer, holdDisplay, onDone, on
             </div>
           ) : (
             <div className="text-center py-1">
-              <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">{step?.side ? `${step.side} taraf` : 'Süre'}</div>
+              <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">{step?.side ? sideName(sideWord(step.side)) : t('focus.duration')}</div>
               <div className="font-display text-[72px] leading-none font-bold tabular-nums text-ink">{formatClock(plan.sec)}</div>
             </div>
           )
         ) : (
           <div className="text-center py-1">
-            <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">{step?.side ? `${step.side} taraf` : `Set ${step?.set}/${plan.sets}`}</div>
+            <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">{step?.side ? sideName(sideWord(step.side)) : `Set ${step?.set}/${plan.sets}`}</div>
             <div className="font-display text-[72px] leading-none font-bold tabular-nums text-ink">
               {plan.reps}
-              <span className="text-2xl text-muted font-semibold ml-1">tekrar</span>
+              <span className="text-2xl text-muted font-semibold ml-1">{t('unit.repsWord')}</span>
             </div>
           </div>
         )}
@@ -953,7 +961,7 @@ function WarmupStep({ getMediaUrl, startHold, holdTimer, holdDisplay, onDone, on
               onClick={() => startHold(holdKey)}
               className="w-full h-16 rounded-2xl bg-surface-2 text-ink font-display text-2xl font-bold flex items-center justify-center gap-2 active:bg-surface-3"
             >
-              <Square className="w-5 h-5 fill-current" /> Durdur
+              <Square className="w-5 h-5 fill-current" /> {t('focus.stop')}
             </button>
           ) : (
             <button
@@ -962,7 +970,7 @@ function WarmupStep({ getMediaUrl, startHold, holdTimer, holdDisplay, onDone, on
               className="w-full h-16 rounded-2xl bg-accent text-on-accent font-display text-2xl font-bold flex items-center justify-center gap-2 active:brightness-95"
             >
               <Play className="w-5 h-5 fill-current" />
-              {isUni && step?.side ? `${step.side} başlat` : 'Başlat'}
+              {isUni && step?.side ? t('focus.startSide', { side: sideWord(step.side) }) : t('workout.startHold')}
             </button>
           )
         ) : (
@@ -974,7 +982,7 @@ function WarmupStep({ getMediaUrl, startHold, holdTimer, holdDisplay, onDone, on
             }}
             className="w-full h-16 rounded-2xl bg-accent text-on-accent font-display text-2xl font-bold uppercase tracking-wide flex items-center justify-center gap-2 active:brightness-95"
           >
-            <Check className="w-6 h-6" strokeWidth={3} /> Set tamam
+            <Check className="w-6 h-6" strokeWidth={3} /> {t('focus.setDone')}
           </button>
         )}
       </div>
@@ -988,7 +996,7 @@ function WarmupStep({ getMediaUrl, startHold, holdTimer, holdDisplay, onDone, on
           }}
           className="h-12 rounded-2xl bg-surface-2 text-ink-2 font-semibold flex items-center justify-center gap-1.5"
         >
-          <SkipForward className="w-4 h-4" /> Hareketi geç
+          <SkipForward className="w-4 h-4" /> {t('focus.skipMove')}
         </button>
         <button
           type="button"
@@ -998,7 +1006,7 @@ function WarmupStep({ getMediaUrl, startHold, holdTimer, holdDisplay, onDone, on
           }}
           className="h-12 rounded-2xl text-muted font-medium"
         >
-          Isınmayı atla
+          {t('focus.skipWarmup')}
         </button>
       </div>
     </div>
@@ -1013,15 +1021,15 @@ function FinishStep({ summary, elapsed, notes, onNotesChange, onSaveNotes, onClo
       <div className="w-16 h-16 rounded-full bg-accent text-on-accent flex items-center justify-center">
         <Check className="w-8 h-8" strokeWidth={3} />
       </div>
-      <h1 className="font-display text-[40px] leading-none font-bold mt-4">{allDone ? 'Antrenman tamam' : 'Bugünlük bu kadar'}</h1>
+      <h1 className="font-display text-[40px] leading-none font-bold mt-4">{allDone ? t('focus.doneTitle') : t('focus.partialTitle')}</h1>
       <p className="mt-2 text-ink-2">
-        {allDone ? 'Eline sağlık. Kayıtlar koça gitti.' : `${summary.setsTotal - summary.setsDone} set açık kaldı; istersen sonra tamamlarsın.`}
+        {allDone ? t('focus.doneBody') : t('focus.partialBody', { n: summary.setsTotal - summary.setsDone })}
       </p>
       <dl className="mt-6 grid grid-cols-3 gap-2">
         {[
           ['Set', `${summary.setsDone}/${summary.setsTotal}`],
-          ['Hacim', summary.volumeKg ? `${summary.volumeKg.toLocaleString('tr-TR')} kg` : '—'],
-          ['Süre', formatClock(elapsed)],
+          [t('focus.volume'), summary.volumeKg ? `${fmtNum(summary.volumeKg)} kg` : '—'],
+          [t('focus.duration'), formatClock(elapsed)],
         ].map(([k, v]) => (
           <div key={k} className="rounded-2xl bg-surface border border-line p-3">
             <dt className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">{k}</dt>
@@ -1030,7 +1038,7 @@ function FinishStep({ summary, elapsed, notes, onNotesChange, onSaveNotes, onClo
         ))}
       </dl>
       <label className="block mt-6">
-        <span className="text-sm font-semibold text-ink-2">Koç için not</span>
+        <span className="text-sm font-semibold text-ink-2">{t('focus.noteForCoach')}</span>
         <textarea
           value={notes}
           onChange={(e) => {
@@ -1038,7 +1046,7 @@ function FinishStep({ summary, elapsed, notes, onNotesChange, onSaveNotes, onClo
             onNotesChange(e.target.value);
           }}
           rows={3}
-          placeholder="Nasıl geçti? Ağrı, enerji, zorlanan hareket…"
+          placeholder={t('focus.notePlaceholder')}
           className="mt-1.5 w-full rounded-2xl bg-surface border border-line p-3 text-[15px] text-ink placeholder:text-faint outline-none focus:border-ink"
         />
       </label>
@@ -1051,10 +1059,10 @@ function FinishStep({ summary, elapsed, notes, onNotesChange, onSaveNotes, onClo
           }}
           className="h-14 rounded-2xl bg-surface-2 font-semibold text-ink-2"
         >
-          {saved ? 'Not kaydedildi ✓' : 'Notu kaydet'}
+          {saved ? t('focus.noteSaved') : t('focus.saveNote')}
         </button>
         <button type="button" onClick={onClose} className="h-14 rounded-2xl bg-ink text-bg font-semibold">
-          Kapat
+          {t('common.close')}
         </button>
       </div>
     </div>

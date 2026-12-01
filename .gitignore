@@ -23,3 +23,6 @@ coverage/
 
 # Third-party exercise animations: downloaded locally, never committed (see README)
 public/gifs/*.gif
+
+# Local agent workspaces
+.superpowers/

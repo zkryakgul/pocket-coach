@@ -1,5 +1,7 @@
 import { suggestablePresets } from '../shared/profile.js';
 import { getProfile } from './profile.js';
+import { getLanguage } from './language.js';
+import { st, withReplyLanguage } from './i18n.js';
 import { formatSingleDayBlock } from './exportFormatter.js';
 import { getGcpAccessToken } from './gcpAuth.js';
 import {
@@ -399,9 +401,10 @@ async function executeToolCall(dbManager, activeDate, call, turn = {}) {
         today,
       });
       dbManager.scheduleSync();
-      const label = { gym: 'Salon', home: 'Ev', travel: 'Seyahat' }[args.location] || args.location;
+      const lang = getLanguage(dbManager.db);
+      const label = ['gym', 'home', 'travel'].includes(args.location) ? st(lang, `location.${args.location}`) : args.location;
       return {
-        summary: `Ortam: ${label} (${res.rebuiltDays.length} gün ekipmana göre uyarlandı)`,
+        summary: st(lang, 'tool.context', { label, n: res.rebuiltDays.length }),
         result: { ok: true, rebuiltDays: res.rebuiltDays },
       };
     } catch (err) {
@@ -414,7 +417,7 @@ async function executeToolCall(dbManager, activeDate, call, turn = {}) {
       const out = await runPlannerTurn({ dbManager, task: args.task, activeDate, today });
       turn.plannerUsed = true;
       return {
-        summary: out.changeIds.length ? `Plan güncellendi (${out.changeIds.length} değişiklik)` : null,
+        summary: out.changeIds.length ? st(getLanguage(dbManager.db), 'review.action', { n: out.changeIds.length }) : null,
         result: { ok: true, summary: out.summary, changes: out.changeIds.length },
       };
     } catch (err) {
@@ -433,7 +436,7 @@ async function executeToolCall(dbManager, activeDate, call, turn = {}) {
     });
     const dayTotals = computeDayTotalsSummary(dbManager, targetDate);
     return {
-      summary: `Öğün eklendi: ${args.meal_name} (${Math.round(args.calories)} kcal, ${args.protein_g}g P)`,
+      summary: st(getLanguage(dbManager.db), 'tool.meal', { name: args.meal_name, kcal: Math.round(args.calories), protein: args.protein_g }),
       result: { ok: true, id: saved.id, date: targetDate, dayTotals },
     };
   }
@@ -457,12 +460,13 @@ async function executeToolCall(dbManager, activeDate, call, turn = {}) {
     });
 
     const parts = [];
-    if (args.weight_kg !== undefined) parts.push(`Kilo: ${updated.weight_kg} kg`);
-    if (args.waist_cm !== undefined) parts.push(`Bel: ${updated.waist_cm} cm`);
-    if (nextWater !== undefined) parts.push(`Su: ${updated.water_liters} L`);
-    if (args.steps !== undefined) parts.push(`Adım: ${updated.steps}`);
+    const lang = getLanguage(dbManager.db);
+    if (args.weight_kg !== undefined) parts.push(st(lang, 'tool.weight', { v: updated.weight_kg }));
+    if (args.waist_cm !== undefined) parts.push(st(lang, 'tool.waist', { v: updated.waist_cm }));
+    if (nextWater !== undefined) parts.push(st(lang, 'tool.water', { v: updated.water_liters }));
+    if (args.steps !== undefined) parts.push(st(lang, 'tool.steps', { v: updated.steps }));
     return {
-      summary: `Metrik güncellendi (${parts.join(' • ')})`,
+      summary: st(lang, 'tool.metrics', { parts: parts.join(' • ') }),
       result: { ok: true, metrics: updated, dayTotals: computeDayTotalsSummary(dbManager, targetDate) },
     };
   }
@@ -476,11 +480,12 @@ async function executeToolCall(dbManager, activeDate, call, turn = {}) {
       exercise_name: args.exercise_name,
       sets: args.sets,
     });
+    const lang = getLanguage(dbManager.db);
     const label = args.exercise_name
-      ? `${args.exercise_name} (${(args.sets || []).length} set)`
-      : `Antrenman güncellendi (${saved.program_type})`;
+      ? st(lang, 'tool.exerciseSets', { name: args.exercise_name, n: (args.sets || []).length })
+      : st(lang, 'tool.workoutUpdated', { program: saved.program_type });
     return {
-      summary: `Antrenman kaydedildi: ${label}`,
+      summary: st(lang, 'tool.workoutSaved', { label }),
       result: { ok: true, ...saved },
     };
   }
@@ -504,11 +509,18 @@ async function executeToolCall(dbManager, activeDate, call, turn = {}) {
 
 function formatFallbackActionReply(dbManager, activeDate, executedActions) {
   const totals = computeDayTotalsSummary(dbManager, activeDate);
+  const lang = getLanguage(dbManager.db);
   return (
-    `✅ **Veritabanına kaydedildi:**\n` +
+    `${st(lang, 'chat.savedTitle')}\n` +
     executedActions.map((a) => `- ${a}`).join('\n') +
-    `\n\n📊 **Güncel Toplam (${activeDate}):** ${totals.consumedCalories} kcal | ${totals.consumedProteinG}g P | Su: ${totals.waterLiters} L ` +
-    `*(Kalan hedef: ~${totals.remainingCalories} kcal, ~${totals.remainingProteinG}g P)*`
+    `\n\n${st(lang, 'chat.totals', {
+      date: activeDate,
+      kcal: totals.consumedCalories,
+      protein: totals.consumedProteinG,
+      water: totals.waterLiters,
+      remKcal: totals.remainingCalories,
+      remProtein: totals.remainingProteinG,
+    })}`
   );
 }
 
@@ -555,14 +567,14 @@ export async function runCoachTurn({
   // Persist user message in SQLite
   dbManager.addCoachMessage({
     role: 'user',
-    content: message?.trim() || (images.length > 1 ? '[Görseller gönderildi]' : '[Görsel gönderildi]'),
+    content: message?.trim() || st(getLanguage(dbManager.db), images.length > 1 ? 'chat.images' : 'chat.image'),
     model: chosenModel,
     hasImage: images.length > 0,
     imageCount: images.length,
   });
 
   const executedActions = [];
-  const systemInstruction = buildSystemInstruction(dbManager, activeDate);
+  const systemInstruction = withReplyLanguage(buildSystemInstruction(dbManager, activeDate), getLanguage(dbManager.db));
 
   let finalReplyText = '';
   let retriedEmpty = false;
@@ -705,14 +717,14 @@ export async function runCoachTurnStream({
 
   dbManager.addCoachMessage({
     role: 'user',
-    content: message?.trim() || (images.length > 1 ? '[Görseller gönderildi]' : '[Görsel gönderildi]'),
+    content: message?.trim() || st(getLanguage(dbManager.db), images.length > 1 ? 'chat.images' : 'chat.image'),
     model: chosenModel,
     hasImage: images.length > 0,
     imageCount: images.length,
   });
 
   const executedActions = [];
-  const systemInstruction = buildSystemInstruction(dbManager, activeDate);
+  const systemInstruction = withReplyLanguage(buildSystemInstruction(dbManager, activeDate), getLanguage(dbManager.db));
   let accumulatedReply = '';
   let retriedEmpty = false;
 
@@ -921,9 +933,12 @@ export async function analyzePosturePhoto({
 
   const goals = getProfile().postureGoals;
   parts.push({
-    text: comparePhoto
+    text: withReplyLanguage(
+      comparePhoto
       ? `Bu iki fotoğrafı (Önceki vs Güncel) kullanıcının hedeflerine (${goals}) göre sade, jargonsuz Türkçe ile karşılaştır. İyiye giden noktaları ve bu hafta odaklanması gereken tek net tavsiyeyi 3-4 kısa maddede yaz.`
       : `Bu postür/vücut fotoğrafını kullanıcının hedeflerine (${goals}) göre sade, jargonsuz Türkçe ile değerlendir. Gördüğün duruş notlarını ve dikkat etmesi gereken en önemli 2 ipucunu kısa maddelerle yaz.`,
+      getLanguage(dbManager.db)
+    ),
   });
 
   const resp = await hooks.fetch(endpoint, {
@@ -1085,11 +1100,12 @@ function runPlannerTool(dbManager, call, today) {
     return { changeId: r.changeId, result: { ok: true } };
   }
   if (call.name === 'set_weekly_template') {
-    const days = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
+    const lang = getLanguage(dbManager.db);
+    const days = st(lang, 'weekdays');
     const r = applyPlanChange(dbManager.db, {
       actor: 'coach',
       model: PLANNER_MODEL,
-      summary: `Her ${days[Number(a.weekday)] || a.weekday}: ${a.template_id} — ${a.reason || ''}`.slice(0, 300),
+      summary: st(lang, 'tool.everyWeekday', { day: days[Number(a.weekday)] || a.weekday, rest: `${a.template_id} — ${a.reason || ''}` }).slice(0, 300),
       reason: a.reason || null,
       today,
       weekly: [{ weekday: Number(a.weekday), templateId: a.template_id }],
@@ -1100,7 +1116,7 @@ function runPlannerTool(dbManager, call, today) {
     const r = patchExerciseTargets(dbManager.db, {
       actor: 'coach',
       model: PLANNER_MODEL,
-      summary: `${a.slug}${a.template_id ? ` (${a.template_id})` : ''}: ${a.reason || 'hedef güncellendi'}`.slice(0, 300),
+      summary: `${a.slug}${a.template_id ? ` (${a.template_id})` : ''}: ${a.reason || st(getLanguage(dbManager.db), 'tool.targetUpdated')}`.slice(0, 300),
       reason: a.reason || null,
       today,
       patches: [a],
@@ -1238,7 +1254,7 @@ VÜCUT ÖLÇÜMLERİ: ${JSON.stringify(ctx.metrics)}`,
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       body: JSON.stringify({
-        systemInstruction: { parts: [{ text: plannerSystemPrompt(day) }] },
+        systemInstruction: { parts: [{ text: withReplyLanguage(plannerSystemPrompt(day), getLanguage(dbManager.db)) }] },
         contents,
         tools: [{ functionDeclarations: PLANNER_TOOLS }],
         generationConfig: PLANNER_GENERATION_CONFIG,
@@ -1318,9 +1334,9 @@ export async function runWeeklyCheckin({ dbManager, today }) {
   });
   const msg = dbManager.addCoachMessage({
     role: 'assistant',
-    content: `📅 **Haftalık değerlendirme**\n\n${out.summary}`,
+    content: `${st(getLanguage(dbManager.db), 'weekly.title')}\n\n${out.summary}`,
     model: PLANNER_MODEL,
-    actions: out.changeIds.length ? [`Plan güncellendi (${out.changeIds.length} değişiklik)`] : [],
+    actions: out.changeIds.length ? [st(getLanguage(dbManager.db), 'review.action', { n: out.changeIds.length })] : [],
   });
   return { ran: true, summary: out.summary, changeIds: out.changeIds, messageId: msg.id };
 }

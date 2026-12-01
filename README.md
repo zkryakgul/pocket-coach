@@ -18,7 +18,7 @@
   <img alt="Gemini on Vertex AI" src="https://img.shields.io/badge/Gemini-Vertex%20AI-2b1b4c?logo=googlegemini&logoColor=white">
 </p>
 
-> The app's interface is in Turkish; code, docs and commit history are in English.
+> The interface is available in English and Turkish (switch with the EN/TR button in the header); code, docs and commit history are in English.
 > Screenshots use generated demo data.
 > Setting it up with an AI coding agent? Point it at [`AGENTS.md`](AGENTS.md).
 
@@ -39,11 +39,12 @@ It is a single-user PWA that runs as one small container on the Google Cloud fre
 
 - **Focus mode.** A full-screen flow that walks through warm-up, every set and a finish summary. Completing a set starts the rest timer and moves you on; a changed weight carries forward to the remaining sets.
 - **Hands-free audio.** "Get ready", 3-2-1, "go", a countdown and a gong for timed holds; a 10-second warning and "next: set 3" during rest.
-  - *Voice* mode speaks Turkish through the Web Speech API.
+  - *Voice* mode speaks English or Turkish, following the app language, through the Web Speech API.
   - *Music* mode uses Web Audio tones instead, because on iOS any speech pauses your music app and it does not come back.
 - **Stays awake.** Screen Wake Lock, re-requested whenever iOS drops it. If the browser refuses, a 2 KB silent looping video keeps the screen on instead.
 - **Resume anywhere.** Reload, lose signal or switch apps; the session picks up at the exact set. Edits made offline are queued and synced later.
 - **Light and dark.** System, light or dark theme with a high-contrast "iron & chalk" palette that stays readable in a bright gym.
+- **English and Turkish.** One tap in the header switches the whole app: screens, exercise cues, spoken cues, coach replies and exports. The setting is stored on the server, so background coach messages use it too. Anything already written (your notes, earlier coach messages) stays in the language it was written in.
 
 | Session overview | AI coach | Nutrition | Light theme |
 |:---:|:---:|:---:|:---:|
@@ -116,6 +117,7 @@ Nothing personal ships with the code. Your body numbers, daily targets, diet rul
 
 ```json
 {
+  "language": "en",
   "heightCm": 178,
   "baselineWeightKg": 82,
   "targets": { "caloriesTarget": 2300, "proteinTarget": 160, "waterTarget": 3.0 },
@@ -126,6 +128,7 @@ Nothing personal ships with the code. Your body numbers, daily targets, diet rul
 }
 ```
 
+- **Language:** `language` (`"en"` or `"tr"`) is the starting language until someone switches it in the app; the default is English.
 - **Locally:** save it as `data/profile.json` (gitignored), or point `USER_PROFILE_FILE` at it.
 - **On Cloud Run:** run `PROFILE_FILE=path/to/profile.json ./deploy-gcp.sh` once. The profile is stored in Secret Manager and reaches the container as `USER_PROFILE_JSON`.
 
