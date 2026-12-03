@@ -525,6 +525,7 @@ export default function WorkoutView({
           holdTimer={holdTimer}
           holdDisplay={holdDisplay}
           restTimer={restTimer}
+          onStartRest={onStartRestTimer}
           onAdjustRest={onAdjustRest}
           onSkipRest={onSkipRest}
           notes={notes}

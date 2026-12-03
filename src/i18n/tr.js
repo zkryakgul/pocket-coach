@@ -267,6 +267,7 @@ const tr = {
   'focus.aria': 'Antrenman modu',
   'focus.close': 'Antrenman modunu kapat',
   'focus.list': 'Hareket listesi',
+  'focus.previewNext': ({ name }) => `Sıradaki hareketi önizle: ${name}`,
   'focus.upNext': 'Sıradaki',
   'focus.restHint': '10 saniye kala ve süre bitince sesli haber veririm.',
   'focus.exerciseN': ({ n, total }) => `Hareket ${n}/${total}`,

@@ -267,6 +267,7 @@ const en = {
   'focus.aria': 'Workout mode',
   'focus.close': 'Close workout mode',
   'focus.list': 'Exercise list',
+  'focus.previewNext': ({ name }) => `Preview the next move: ${name}`,
   'focus.upNext': 'Up next',
   'focus.restHint': 'I will call out at 10 seconds left and when time is up.',
   'focus.exerciseN': ({ n, total }) => `Exercise ${n}/${total}`,

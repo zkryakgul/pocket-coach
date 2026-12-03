@@ -13,6 +13,8 @@ import {
   openSetIndex,
   restAfterSet,
   sessionElapsedSec,
+  warmupAfterStep,
+  videoUrlFor,
 } from '../src/workout/flow.js';
 
 const ex = (name, mode = 'weight_reps', extra = {}) => ({ name, mode, sets: 3, ...extra });
@@ -94,4 +96,25 @@ test('session clock stops at the finish time', () => {
   // finished at 31s: later ticks do not move it
   assert.equal(sessionElapsedSec(1_000, 31_000, 500_000), 30);
   assert.equal(sessionElapsedSec(10_000, null, 5_000), 0);
+});
+
+test('warm-up: switch side inside a set, rest between sets, next move after the last step', () => {
+  const uni = warmupPlan({ prescription: '2 set × 30 sn (her bacak)', executionType: 'unilateral' });
+  assert.equal(warmupAfterStep(uni, 0), 'switch'); // 1·Sol -> 1·Sağ
+  assert.equal(warmupAfterStep(uni, 1), 'rest'); // 1·Sağ -> 2·Sol
+  assert.equal(warmupAfterStep(uni, 2), 'switch');
+  assert.equal(warmupAfterStep(uni, 3), 'nextMove');
+  const reps = warmupPlan({ prescription: '2 set × 10 tekrar', executionType: 'bilateral' });
+  assert.equal(warmupAfterStep(reps, 0), 'rest');
+  assert.equal(warmupAfterStep(reps, 1), 'nextMove');
+});
+
+test('video link: curated tutorial first, YouTube search for anything else', () => {
+  assert.equal(videoUrlFor({ slug: 'wall-slide' }), 'https://www.youtube.com/watch?v=9ZBOvVO9JFs');
+  const url = videoUrlFor({ slug: 'coach-added-move', englishName: 'Goblet Squat', name: 'Kadeh Squat' });
+  assert.equal(url, 'https://www.youtube.com/results?search_query=Goblet%20Squat%20exercise%20form');
+  assert.match(videoUrlFor({ slug: 'x', name: 'Kadeh Squat' }), /search_query=Kadeh%20Squat/);
+  // home moves carry their own link
+  assert.equal(videoUrlFor({ slug: 'push-up', name: 'Şınav', youtube: 'https://www.youtube.com/results?search_query=push%20up%20proper%20form' }), 'https://www.youtube.com/results?search_query=push%20up%20proper%20form');
+  assert.equal(videoUrlFor(null), null);
 });

@@ -9,6 +9,7 @@ import { getLanguage } from './language.js';
 import {
   ensurePlanSchema,
   seedPlanIfEmpty,
+  syncCatalogMedia,
   getPlanForDate,
   getWeek,
   getContextForDate,
@@ -217,6 +218,7 @@ export class DbManager {
     // Adaptive plan (catalog, templates, day plans, context, change log)
     ensurePlanSchema(this.db);
     seedPlanIfEmpty(this.db);
+    syncCatalogMedia(this.db);
     this.db.exec(
       'CREATE UNIQUE INDEX IF NOT EXISTS idx_nutrition_logs_client_id ON nutrition_logs(client_id) WHERE client_id IS NOT NULL'
     );

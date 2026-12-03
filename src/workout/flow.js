@@ -1,5 +1,7 @@
 // Pure helpers for the guided workout ("Antrenman modu"). No React, no DOM: unit-tested in tests/workoutFlow.test.js.
 
+import { YOUTUBE_TUTORIALS } from '../../shared/programData.js';
+
 /** First exercise/set that is not done yet, or null when the whole session is done. */
 export function findResumePoint(exercises, setsMap) {
   for (let exIndex = 0; exIndex < exercises.length; exIndex++) {
@@ -112,4 +114,25 @@ export function warmupPlan(w) {
   const steps = [];
   for (let s = 1; s <= sets; s++) for (const side of sides) steps.push({ set: s, side });
   return { sets, sec: timed ? amount : null, reps: timed ? null : amount || null, steps };
+}
+
+/**
+ * What follows a finished warm-up step: 'switch' to the other side of the same set,
+ * 'rest' before the next set, or 'nextMove' after the last step.
+ */
+export function warmupAfterStep(plan, idx) {
+  const cur = plan.steps[idx];
+  const next = plan.steps[idx + 1];
+  if (!next) return 'nextMove';
+  return next.set === cur.set ? 'switch' : 'rest';
+}
+
+/** Tutorial video for an exercise: the curated one, the move's own link, else a YouTube search by name. */
+export function videoUrlFor(item) {
+  if (!item) return null;
+  if (YOUTUBE_TUTORIALS[item.slug]) return YOUTUBE_TUTORIALS[item.slug];
+  if (item.youtube) return item.youtube;
+  const name = item.englishName || item.name;
+  if (!name) return null;
+  return `https://www.youtube.com/results?search_query=${encodeURIComponent(`${name} exercise form`)}`;
 }

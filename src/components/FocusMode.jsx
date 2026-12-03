@@ -5,6 +5,7 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  Expand,
   Flame,
   ListOrdered,
   Minus,
@@ -22,7 +23,7 @@ import {
 } from 'lucide-react';
 import { fmtNum, getLang, t } from '../i18n/core.js';
 import { localizedWarmups } from '../../shared/i18n/localize.js';
-import { WARMUP_EXERCISES, YOUTUBE_TUTORIALS } from '../../shared/programData.js';
+import { WARMUP_EXERCISES } from '../../shared/programData.js';
 import { buzz, getCueMode, nextCueMode, nextUpPhrase, phrase, say, setCueMode, unlockAudio } from '../audio/voiceCues.js';
 import {
   findResumePoint,
@@ -34,10 +35,16 @@ import {
   warmupPlan,
   weightStep,
   sessionElapsedSec,
+  videoUrlFor,
+  warmupAfterStep,
 } from '../workout/flow.js';
 
 // Lead-in between chained warm-up stretches: time to switch sides / get back in position
 const WARMUP_SWITCH_SEC = 10;
+// Rest between warm-up sets and moves (same rest timer as the working sets; +/-15 and skip work)
+const WARMUP_REST_SEC = 30;
+// Get-ready lead-in when a timed stretch starts on its own after a rest
+const WARMUP_AFTER_REST_PREP_SEC = 5;
 
 // 'music' keeps the user's music playing (tones instead of speech); see voiceCues.js
 const cueLabel = (mode) => t(`cueShort.${mode}`);
@@ -143,6 +150,78 @@ function ExecBadge({ ex }) {
   return null;
 }
 
+function VideoLink({ item, variant = 'chip' }) {
+  const href = videoUrlFor(item);
+  if (!href) return null;
+  const cls =
+    variant === 'light'
+      ? 'h-11 px-4 rounded-full bg-white text-black font-semibold flex items-center gap-2'
+      : 'h-10 px-3.5 rounded-full bg-surface-2 text-ink text-sm font-semibold inline-flex items-center gap-1.5 active:bg-surface-3';
+  return (
+    <a href={href} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} className={cls}>
+      <Youtube className="w-4 h-4 text-[#ff0033]" /> {t('focus.openVideo')}
+    </a>
+  );
+}
+
+/** "Up next" card on the rest screen: tap it to preview the move, or open its video. */
+function UpNextCard({ item, src, detail, onPreview }) {
+  const name = item.label || item.name;
+  return (
+    <div className="mt-6 rounded-2xl bg-surface border border-line p-3 text-left">
+      <button
+        type="button"
+        onClick={onPreview}
+        aria-label={t('focus.previewNext', { name })}
+        className="w-full flex items-center gap-3 text-left rounded-xl active:opacity-80"
+      >
+        <img src={src} alt="" className="w-16 h-16 rounded-xl object-contain bg-white shrink-0" />
+        <div className="min-w-0 flex-1">
+          <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">{t('focus.upNext')}</div>
+          <div className="font-display text-xl font-bold leading-tight truncate">{name}</div>
+          <div className="text-sm text-ink-2 tabular-nums truncate">{detail}</div>
+        </div>
+        <Expand className="w-4 h-4 text-muted shrink-0" aria-hidden="true" />
+      </button>
+      <div className="mt-2.5 flex justify-end">
+        <VideoLink item={item} />
+      </div>
+    </div>
+  );
+}
+
+/** Small preview of a move (current or next): animation, name, target, cue and video. */
+function MovePreview({ preview, onClose }) {
+  const { item, src, detail } = preview;
+  useEffect(() => {
+    const onKey = (e) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  return (
+    <div
+      className="fixed inset-0 z-10 bg-black/75 flex items-center justify-center p-4 animate-panel-enter"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label={item.label || item.name}
+    >
+      <div className="w-full max-w-sm rounded-3xl bg-surface border border-line p-4 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+        <img src={src} alt={item.englishName || item.name} className="w-full h-[min(45vh,340px)] rounded-2xl bg-white object-contain" />
+        <div className="mt-3 font-display text-2xl font-bold leading-tight">{item.label || item.name}</div>
+        {detail && <div className="mt-0.5 text-sm text-ink-2 tabular-nums">{detail}</div>}
+        {item.cue && <p className="mt-2 text-sm leading-snug text-ink-2 line-clamp-4">{item.cue}</p>}
+        <div className="mt-4 flex items-center justify-between gap-2">
+          <VideoLink item={item} />
+          <button type="button" onClick={onClose} className="h-10 px-4 rounded-full bg-ink text-bg text-sm font-semibold">
+            {t('common.close')}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function RestRing({ remaining, total }) {
   const r = 88;
   const c = 2 * Math.PI * r;
@@ -195,6 +274,7 @@ function FocusModeInner({
   holdTimer,
   holdDisplay,
   restTimer,
+  onStartRest,
   onAdjustRest,
   onSkipRest,
   notes,
@@ -208,7 +288,8 @@ function FocusModeInner({
   const [showWarmup, setShowWarmup] = useState(() => Boolean(plan.hasWarmup && !warmupCompleted && sessionSummary(exercises, setsByExercise).setsDone === 0));
   const [finished, setFinished] = useState(() => exercises.length > 0 && !findResumePoint(exercises, setsByExercise));
   const [listOpen, setListOpen] = useState(false);
-  const [mediaOpen, setMediaOpen] = useState(false);
+  // null | { item, src, detail }: the move shown in the preview modal
+  const [preview, setPreview] = useState(null);
   const [cueOpen, setCueOpen] = useState(false);
   const [cueMode, setCueModeState] = useState(getCueMode);
   const [now, setNow] = useState(Date.now());
@@ -304,7 +385,7 @@ function FocusModeInner({
     }
     if (!restWasRunning.current) return;
     restWasRunning.current = false;
-    if (!ex || finished) return;
+    if (!ex || finished || showWarmup) return;
     const timer = setTimeout(() => {
       const firstOfExercise = rows.slice(0, cursor.setIndex).every((r) => !r.completed);
       say(
@@ -483,6 +564,12 @@ function FocusModeInner({
               startHold={startHold}
               holdTimer={holdTimer}
               holdDisplay={holdDisplay}
+              resting={resting}
+              restRemaining={restRemaining}
+              restTotal={restTimer?.totalSec || WARMUP_REST_SEC}
+              onStartRest={onStartRest}
+              onSkipRest={onSkipRest}
+              onPreview={setPreview}
               onDone={() => {
                 if (!warmupCompleted) onToggleWarmup();
                 setShowWarmup(false);
@@ -503,20 +590,14 @@ function FocusModeInner({
           ) : resting ? (
             <div key="rest" className="pt-6 text-center animate-step-rise">
               <RestRing remaining={restRemaining} total={restTimer.totalSec} />
-              <div className="mt-6 rounded-2xl bg-surface border border-line p-4 text-left flex items-center gap-3">
-                <img
-                  src={getMediaUrl(nextEx.slug, nextEx.defaultGif)}
-                  alt=""
-                  className="w-16 h-16 rounded-xl object-contain bg-white shrink-0"
-                />
-                <div className="min-w-0">
-                  <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">{t('focus.upNext')}</div>
-                  <div className="font-display text-xl font-bold leading-tight truncate">{nextEx.label || nextEx.name}</div>
-                  <div className="text-sm text-ink-2 tabular-nums">
-                    Set {nextPoint.setIndex + 1}/{(setsByExercise[nextEx.name] || []).length} · {setSummary(nextRow, nextEx)}
-                  </div>
-                </div>
-              </div>
+              <UpNextCard
+                item={nextEx}
+                src={getMediaUrl(nextEx.slug, nextEx.defaultGif)}
+                detail={`Set ${nextPoint.setIndex + 1}/${(setsByExercise[nextEx.name] || []).length} · ${setSummary(nextRow, nextEx)}`}
+                onPreview={() =>
+                  setPreview({ item: nextEx, src: getMediaUrl(nextEx.slug, nextEx.defaultGif), detail: nextEx.targetText })
+                }
+              />
               <p className="mt-3 text-xs text-faint">{t('focus.restHint')}</p>
             </div>
           ) : (
@@ -535,12 +616,15 @@ function FocusModeInner({
 
               <button
                 type="button"
-                onClick={() => setMediaOpen(true)}
+                onClick={() => setPreview({ item: ex, src: media, detail: ex.targetText })}
                 className="mt-4 w-full rounded-3xl bg-white overflow-hidden border border-line flex items-center justify-center"
                 aria-label={t('focus.enlarge')}
               >
                 <img src={media} alt={ex.englishName || ex.name} className="w-full h-[min(30vh,240px)] object-contain" />
               </button>
+              <div className="mt-2 flex justify-end">
+                <VideoLink item={ex} />
+              </div>
 
               {ex.cue && (
                 <button type="button" onClick={() => setCueOpen((o) => !o)} className="mt-3 text-left w-full">
@@ -614,7 +698,7 @@ function FocusModeInner({
       </div>
 
       {/* Thumb zone */}
-      {!showWarmup && !finished && (
+      {(!showWarmup || resting) && !finished && (
         <div className="w-full max-w-xl mx-auto px-4 pt-3 pb-4 border-t border-line bg-bg">
           {resting ? (
             <div className="grid grid-cols-3 gap-2">
@@ -839,27 +923,8 @@ function FocusModeInner({
         </div>
       )}
 
-      {/* Big media */}
-      {mediaOpen && (
-        <div className="fixed inset-0 z-10 bg-black/80 flex flex-col items-center justify-center p-4" onClick={() => setMediaOpen(false)}>
-          <img src={media} alt={ex.englishName || ex.name} className="max-w-full max-h-[70vh] rounded-2xl bg-white object-contain" />
-          <div className="mt-4 flex gap-2" onClick={(e) => e.stopPropagation()}>
-            {YOUTUBE_TUTORIALS[ex.slug] && (
-              <a
-                href={YOUTUBE_TUTORIALS[ex.slug]}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="h-11 px-4 rounded-full bg-white text-black font-semibold flex items-center gap-2"
-              >
-                <Youtube className="w-4 h-4" /> {t('focus.openVideo')}
-              </a>
-            )}
-            <button type="button" onClick={() => setMediaOpen(false)} className="h-11 px-4 rounded-full bg-white/15 text-white font-semibold">
-              {t('common.close')}
-            </button>
-          </div>
-        </div>
-      )}
+      {/* Move preview (current exercise or the one up next) */}
+      {preview && <MovePreview preview={preview} onClose={() => setPreview(null)} />}
     </div>
   );
 }
@@ -869,7 +934,20 @@ function FocusModeInner({
  * (big animation, cue, set/side chips) and the shared hold timer for timed moves
  * (spoken countdown + gong). Rep moves are ticked off per set.
  */
-function WarmupStep({ getMediaUrl, startHold, holdTimer, holdDisplay, onDone, onSkip }) {
+function WarmupStep({
+  getMediaUrl,
+  startHold,
+  holdTimer,
+  holdDisplay,
+  resting,
+  restRemaining,
+  restTotal,
+  onStartRest,
+  onSkipRest,
+  onPreview,
+  onDone,
+  onSkip,
+}) {
   const [moveIdx, setMoveIdx] = useState(0);
   const [stepIdx, setStepIdx] = useState(0);
   const warmups = localizedWarmups(getLang());
@@ -879,8 +957,15 @@ function WarmupStep({ getMediaUrl, startHold, holdTimer, holdDisplay, onDone, on
   const holdKey = `warmup:${w.slug}:${stepIdx}`;
   const holding = holdTimer?.key === holdKey;
   const isUni = w.executionType === 'unilateral';
+  const media = getMediaUrl(w.slug, w.defaultGif);
+  // What happens when the rest that is running now ends: 'autoStart' the next timed set,
+  // 'announceSet' the next rep set, 'announce' the next move, or nothing.
+  const afterRest = useRef(null);
+  const wasResting = useRef(false);
 
-  const goNextMove = () => {
+  const restFor = (label) => onStartRest(WARMUP_REST_SEC, label);
+
+  const goNextMove = ({ rest = false } = {}) => {
     if (moveIdx >= WARMUP_EXERCISES.length - 1) {
       onDone();
       return;
@@ -888,34 +973,45 @@ function WarmupStep({ getMediaUrl, startHold, holdTimer, holdDisplay, onDone, on
     const next = warmups[moveIdx + 1];
     setMoveIdx(moveIdx + 1);
     setStepIdx(0);
-    say(phrase('upNext', { name: next.label || next.name }));
+    if (rest) {
+      afterRest.current = 'announce';
+      restFor(t('workout.restLabel', { name: w.label || w.name, n: plan.sets }));
+    } else {
+      say(phrase('upNext', { name: next.label || next.name }));
+    }
   };
 
+  // Ends a step and returns what follows it: 'switch' (other side, same set), 'rest' or 'nextMove'.
   const finishStep = (idx) => {
     buzz([60, 60, 60]);
-    if (idx >= plan.steps.length - 1) {
-      goNextMove();
-      return;
+    const after = warmupAfterStep(plan, idx);
+    if (after === 'nextMove') {
+      goNextMove({ rest: true });
+      return after;
     }
     setStepIdx(idx + 1);
+    if (after === 'rest') {
+      afterRest.current = plan.sec ? 'autoStart' : 'announceSet';
+      restFor(t('workout.restLabel', { name: w.label || w.name, n: plan.steps[idx].set }));
+    }
+    return after;
   };
 
-  // Stretches run back to back: after a side/set ends the next one starts with the
-  // usual get-ready lead-in, so the phone can stay on the floor.
-  const runStep = (idx, chained = false) => {
+  // Sides of one set run back to back with a get-ready lead-in, so the phone can stay on
+  // the floor; between sets the regular rest timer runs and the next set starts by itself.
+  const runStep = (idx, chained = false, prepSec = WARMUP_SWITCH_SEC) => {
     const st = plan.steps[idx];
     const opts = chained
       ? {
-          prepSec: WARMUP_SWITCH_SEC,
-          prepSay: st.side && st.set === plan.steps[idx - 1].set ? phrase('switchSide', { side: sideWord(st.side) }) : phrase('setGetInPosition', { n: st.set }),
+          prepSec,
+          prepSay: st.side && st.set === plan.steps[idx - 1]?.set ? phrase('switchSide', { side: sideWord(st.side) }) : phrase('setGetInPosition', { n: st.set }),
         }
       : undefined;
     startHold(
       `warmup:${w.slug}:${idx}`,
       plan.sec,
       () => {
-        finishStep(idx);
-        if (idx < plan.steps.length - 1) setTimeout(() => runStep(idx + 1, true), 0);
+        if (finishStep(idx) === 'switch') setTimeout(() => runStep(idx + 1, true), 0);
       },
       opts
     );
@@ -925,7 +1021,58 @@ function WarmupStep({ getMediaUrl, startHold, holdTimer, holdDisplay, onDone, on
     runStep(stepIdx);
   };
 
+  // When the rest ends (or is skipped), carry on like the working sets do.
+  useEffect(() => {
+    if (resting) {
+      wasResting.current = true;
+      return;
+    }
+    if (!wasResting.current) return;
+    wasResting.current = false;
+    const action = afterRest.current;
+    afterRest.current = null;
+    if (!action) return;
+    // let the end-of-rest gong ring first
+    const timer = setTimeout(() => {
+      if (action === 'autoStart' && plan.sec) runStep(stepIdx, true, WARMUP_AFTER_REST_PREP_SEC);
+      else if (action === 'announce') say(phrase('upNext', { name: w.label || w.name }));
+      else if (action === 'announceSet') say(phrase('setGetInPosition', { n: step?.set }));
+    }, 1200);
+    return () => clearTimeout(timer);
+  }, [resting]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const leaveRest = () => {
+    afterRest.current = null;
+    if (resting) onSkipRest();
+  };
+
   const stepLabel = (st) => (st.side ? `${st.set}·${sideWord(st.side)}` : `Set ${st.set}`);
+
+  if (resting) {
+    const detail = step?.side ? `Set ${step.set}/${plan.sets} · ${sideName(sideWord(step.side))}` : `Set ${step?.set}/${plan.sets}`;
+    return (
+      <div key="wu-rest" className="pt-6 text-center animate-step-rise">
+        <RestRing remaining={restRemaining} total={restTotal} />
+        <UpNextCard
+          item={w}
+          src={media}
+          detail={stepIdx === 0 ? w.prescription : detail}
+          onPreview={() => onPreview({ item: w, src: media, detail: w.prescription })}
+        />
+        <p className="mt-3 text-xs text-faint">{t('focus.restHint')}</p>
+        <button
+          type="button"
+          onClick={() => {
+            leaveRest();
+            onSkip();
+          }}
+          className="mt-4 h-10 px-4 rounded-full text-sm font-semibold text-muted active:bg-surface-2"
+        >
+          {t('focus.skipWarmup')}
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div key={`wu-${moveIdx}`} className="pt-4 animate-step-slide">
@@ -942,8 +1089,16 @@ function WarmupStep({ getMediaUrl, startHold, holdTimer, holdDisplay, onDone, on
         <ExecBadge ex={w} />
       </div>
 
-      <div className="mt-4 w-full rounded-3xl bg-white overflow-hidden border border-line flex items-center justify-center">
-        <img src={getMediaUrl(w.slug, w.defaultGif)} alt={w.englishName || w.name} className="w-full h-[min(30vh,240px)] object-contain" />
+      <button
+        type="button"
+        onClick={() => onPreview({ item: w, src: media, detail: w.prescription })}
+        className="mt-4 w-full rounded-3xl bg-white overflow-hidden border border-line flex items-center justify-center"
+        aria-label={t('focus.enlarge')}
+      >
+        <img src={media} alt={w.englishName || w.name} className="w-full h-[min(30vh,240px)] object-contain" />
+      </button>
+      <div className="mt-2 flex justify-end">
+        <VideoLink item={w} />
       </div>
       {w.cue && <p className="mt-3 text-[15px] leading-snug text-ink-2">{w.cue}</p>}
 
@@ -1030,6 +1185,7 @@ function WarmupStep({ getMediaUrl, startHold, holdTimer, holdDisplay, onDone, on
           type="button"
           onClick={() => {
             if (holding) startHold(holdKey);
+            leaveRest();
             goNextMove();
           }}
           className="h-12 rounded-2xl bg-surface-2 text-ink-2 font-semibold flex items-center justify-center gap-1.5"
@@ -1040,6 +1196,7 @@ function WarmupStep({ getMediaUrl, startHold, holdTimer, holdDisplay, onDone, on
           type="button"
           onClick={() => {
             if (holding) startHold(holdKey);
+            leaveRest();
             onSkip();
           }}
           className="h-12 rounded-2xl text-muted font-medium"

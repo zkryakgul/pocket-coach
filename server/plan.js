@@ -231,6 +231,25 @@ export function seedPlanIfEmpty(db) {
   }
 }
 
+/**
+ * Built-in animations change over time (a better-matching GIF, a new cache version, a
+ * home move that gained one). The catalog is seeded once, so carry the code's defaultGif
+ * into existing rows. Only built-in /gifs/ paths are replaced; anything else is left alone.
+ */
+export function syncCatalogMedia(db) {
+  const wanted = new Map();
+  for (const prog of Object.values(PROGRAMS)) for (const ex of prog.exercises) if (ex.defaultGif) wanted.set(ex.slug, ex.defaultGif);
+  for (const w of WARMUP_EXERCISES) if (w.defaultGif) wanted.set(w.slug, w.defaultGif);
+  for (const ex of HOME_EXERCISES) if (ex.defaultGif) wanted.set(ex.slug, ex.defaultGif);
+  const update = db.prepare('UPDATE exercise_catalog SET data = ? WHERE slug = ?');
+  for (const [slug, gif] of wanted) {
+    const data = getCatalogData(db, slug);
+    if (!data || data.defaultGif === gif) continue;
+    if (data.defaultGif && !String(data.defaultGif).startsWith('/gifs/')) continue;
+    update.run(json({ ...data, defaultGif: gif }), slug);
+  }
+}
+
 function getCatalogData(db, slug) {
   const row = db.prepare('SELECT data FROM exercise_catalog WHERE slug = ?').get(slug);
   return row ? parse(row.data, {}) : null;

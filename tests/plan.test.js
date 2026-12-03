@@ -15,7 +15,9 @@ import {
   setTrainingContext,
   getContextForDate,
   PlanError,
+  syncCatalogMedia,
 } from '../server/plan.js';
+import { HOME_EXERCISES } from '../shared/exerciseCatalog.js';
 
 const TODAY = '2026-12-06'; // Sunday
 
@@ -171,4 +173,29 @@ test('seen hides the pending change', () => {
   const { changeId } = applyPlanChange(db, { actor: 'coach', summary: 's', today: TODAY, dayPlans: [{ date: TODAY, templateId: 'full-body-b' }] });
   markChangeSeen(db, changeId);
   assert.equal(getPendingChange(db), null);
+});
+
+test('catalog animations follow the code: fixed GIF paths reach existing databases, custom ones stay', () => {
+  const db = freshDb();
+  const data = (slug) => JSON.parse(db.prepare('SELECT data FROM exercise_catalog WHERE slug = ?').get(slug).data);
+  const put = (slug, d) => db.prepare('UPDATE exercise_catalog SET data = ? WHERE slug = ?').run(JSON.stringify(d), slug);
+
+  // an older database: the old GIF version, a home move seeded without any GIF, a custom one
+  put('wide-grip-lat-pulldown', { ...data('wide-grip-lat-pulldown'), defaultGif: '/gifs/wide-grip-lat-pulldown.gif?v=2' });
+  const pushUp = data('push-up');
+  delete pushUp.defaultGif;
+  put('push-up', pushUp);
+  put('dead-bug', { ...data('dead-bug'), defaultGif: 'https://example.com/my-dead-bug.gif' });
+
+  syncCatalogMedia(db);
+
+  const pulldown = PROGRAMS['Full Body B'].exercises.find((e) => e.slug === 'wide-grip-lat-pulldown');
+  assert.equal(data('wide-grip-lat-pulldown').defaultGif, pulldown.defaultGif);
+  assert.notEqual(pulldown.defaultGif, '/gifs/wide-grip-lat-pulldown.gif?v=2');
+  assert.equal(data('push-up').defaultGif, HOME_EXERCISES.find((e) => e.slug === 'push-up').defaultGif);
+  assert.match(data('push-up').defaultGif, /^\/gifs\/push-up\.gif/);
+  assert.equal(data('dead-bug').defaultGif, 'https://example.com/my-dead-bug.gif');
+  // the plan sees the new path through the catalog
+  const day = getPlanForDate(db, '2026-12-03');
+  assert.ok(day.exercises.every((e) => e.slug !== 'push-up' || e.defaultGif));
 });

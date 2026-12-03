@@ -93,7 +93,7 @@ export const WARMUP_EXERCISES = [
     executionLabel: 'Önce Sol 30sn → Sonra Sağ 30sn',
     cue: 'Önce sol diz yerde 30 sn esne, sonra sağ diz yerde 30 sn esne. Kalçanı sık, belini çukurlaştırma.',
     postureTag: 'APT Düzeltme',
-    defaultGif: '/gifs/half-kneeling-hip-flexor-stretch.gif?v=2',
+    defaultGif: '/gifs/half-kneeling-hip-flexor-stretch.gif?v=3',
   },
   {
     slug: 'doorway-pec-stretch',
@@ -314,7 +314,7 @@ export const PROGRAMS = {
         cue: 'Göğsünü hafifçe yukarı aç, barı üst göğsüne çek, omuzları aşağı bastır.',
         nextGoal: 'Omuzları kulaklardan uzak tut',
         postureTag: 'Dikey Çekiş / Sırt',
-        defaultGif: '/gifs/wide-grip-lat-pulldown.gif?v=2',
+        defaultGif: '/gifs/wide-grip-lat-pulldown.gif?v=3',
       },
       {
         slug: 'dumbbell-split-squat',
@@ -334,7 +334,7 @@ export const PROGRAMS = {
         cue: 'Gövde dik, ön diz parmak ucunu takip etsin; asimetriyi gidermek için kontrollü in.',
         nextGoal: 'Zayıf bacakla başla, dengeli tekrar',
         postureTag: 'Asimetri & Kalça',
-        defaultGif: '/gifs/dumbbell-split-squat.gif?v=2',
+        defaultGif: '/gifs/dumbbell-split-squat.gif?v=3',
       },
       {
         slug: 'single-arm-dumbbell-row',
@@ -436,7 +436,7 @@ export const PROGRAMS = {
         cue: 'Kalçanı sık, belini çukurlaştırmadan hafifçe öne esne.',
         nextGoal: 'Her iki bacak 30 sn',
         postureTag: 'APT Mobilite',
-        defaultGif: '/gifs/half-kneeling-hip-flexor-stretch.gif?v=2',
+        defaultGif: '/gifs/half-kneeling-hip-flexor-stretch.gif?v=3',
       },
       {
         slug: 'doorway-pec-stretch',

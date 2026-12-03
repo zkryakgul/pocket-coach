@@ -58,6 +58,7 @@ export const HOME_EXERCISES = [
     nextGoal: 'Kucağa dambıl/çanta koyarak zorlaştır',
     postureTag: 'Kalça / APT',
     youtube: yt('single leg glute bridge form'),
+    defaultGif: '/gifs/single-leg-glute-bridge.gif?v=1',
     meta: { equipment: ['bodyweight'], tags: ['glute', 'hip_extension', 'posture:apt'] },
   },
   {
@@ -78,6 +79,7 @@ export const HOME_EXERCISES = [
     nextGoal: 'Tepede 2 sn bekleyerek zorlaştır',
     postureTag: 'Kalça / APT',
     youtube: yt('dumbbell hip thrust at home'),
+    defaultGif: '/gifs/dumbbell-hip-thrust-floor.gif?v=1',
     meta: { equipment: ['dumbbell'], tags: ['glute', 'hip_extension', 'posture:apt'] },
   },
   {
@@ -98,6 +100,7 @@ export const HOME_EXERCISES = [
     nextGoal: 'Yavaş tempo veya dambılla goblet squat',
     postureTag: 'Bacak',
     youtube: yt('bodyweight squat form'),
+    defaultGif: '/gifs/bodyweight-squat.gif?v=1',
     meta: { equipment: ['bodyweight'], tags: ['legs', 'glute'] },
   },
   {
@@ -118,6 +121,7 @@ export const HOME_EXERCISES = [
     nextGoal: 'Dambıl ekle',
     postureTag: 'Bacak / Denge',
     youtube: yt('reverse lunge form'),
+    defaultGif: '/gifs/reverse-lunge.gif?v=1',
     meta: { equipment: ['bodyweight'], tags: ['legs', 'glute', 'single_leg'] },
   },
   {
@@ -138,6 +142,7 @@ export const HOME_EXERCISES = [
     nextGoal: 'Ayakları yükselterek zorlaştır',
     postureTag: 'Göğüs / İtiş',
     youtube: yt('push up proper form'),
+    defaultGif: '/gifs/push-up.gif?v=1',
     meta: { equipment: ['bodyweight'], tags: ['chest', 'push', 'shoulder'] },
   },
   {
@@ -158,6 +163,7 @@ export const HOME_EXERCISES = [
     nextGoal: 'Ağırlık arttır',
     postureTag: 'Göğüs / İtiş',
     youtube: yt('dumbbell floor press'),
+    defaultGif: '/gifs/dumbbell-floor-press.gif?v=1',
     meta: { equipment: ['dumbbell'], tags: ['chest', 'push', 'shoulder'] },
   },
   {
@@ -178,6 +184,7 @@ export const HOME_EXERCISES = [
     nextGoal: 'Ağırlık arttır',
     postureTag: 'Kürek Kemiği / Postür',
     youtube: yt('dumbbell bent over row form'),
+    defaultGif: '/gifs/dumbbell-bent-over-row.gif?v=1',
     meta: { equipment: ['dumbbell'], tags: ['back', 'pull', 'posture:scapula'] },
   },
   {
@@ -198,6 +205,7 @@ export const HOME_EXERCISES = [
     nextGoal: 'Ayakları kapıya yaklaştırarak zorlaştır',
     postureTag: 'Kürek Kemiği / Postür',
     youtube: yt('towel door row at home'),
+    defaultGif: '/gifs/towel-row.gif?v=1',
     meta: { equipment: ['bodyweight'], tags: ['back', 'pull', 'posture:scapula'] },
   },
   {
@@ -218,6 +226,7 @@ export const HOME_EXERCISES = [
     nextGoal: 'Daha sert bant',
     postureTag: 'Arka Omuz / Postür',
     youtube: yt('band pull apart'),
+    defaultGif: '/gifs/band-pull-apart.gif?v=1',
     meta: { equipment: ['band'], tags: ['rear_delt', 'pull', 'posture:scapula'] },
   },
   {
@@ -238,6 +247,7 @@ export const HOME_EXERCISES = [
     nextGoal: 'Tepede 3 sn bekle',
     postureTag: 'Arka Omuz / Postür',
     youtube: yt('prone Y raise'),
+    defaultGif: '/gifs/prone-y-raise.gif?v=1',
     meta: { equipment: ['bodyweight'], tags: ['rear_delt', 'pull', 'posture:scapula'] },
   },
   {

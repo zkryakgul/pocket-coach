@@ -13,7 +13,7 @@ Work through these in order. Ask the person before anything that costs money, cr
      - It comes from [hasaneyldrm/exercises-dataset](https://github.com/hasaneyldrm/exercises-dataset).
      - The media is © Gym visual (https://gymvisual.com/). It is outside this project's MIT license and the dataset's MIT license.
      - Gym visual's terms apply: https://gymvisual.com/content/3-terms-and-conditions-of-use.
-   - If they agree, run `./scripts/sync-gifs.sh`. It needs `git` and network access, and copies 18 GIFs (180×180) into `public/gifs/`.
+   - If they agree, run `./scripts/sync-gifs.sh`. It needs `git` and network access, and copies 28 GIFs (180×180) into `public/gifs/`.
    - Leave those files untracked. `.gitignore` already excludes `public/gifs/*.gif`, and they must never be committed or pushed to a public repo.
    - If the person declines, the app still works. They can add their own GIFs at the same paths or upload one per exercise in the app.
 3. **Personal profile.**
